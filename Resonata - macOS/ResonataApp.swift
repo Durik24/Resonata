@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let meetingReminder = MeetingReminder()
     private let claude = ClaudeMonitor()
     private let vibe = VibeMonitor()
+    /// When Claude Code's and Vibe's limits run out — see `LimitWatch`.
+    private var limitWatch = LimitWatch()
     private let gitHub = GitHubWatcher()
     /// MediaRemote first — it sees every player. If the adapter can't start
     /// or MediaRemote won't answer on this macOS, the AppleScript source takes
@@ -108,12 +110,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Claude Code: its limit as a ring, and a word when a session stops
         // to ask something or finishes. Off unless switched on in Settings.
         claude.$status
-            .sink { [weak self] status in self?.model.claude = status }
+            .sink { [weak self] status in
+                self?.model.claude = status
+                self?.watchLimits(claude: status)
+            }
             .store(in: &cancellables)
         claude.onEvent = { [weak self] activity in self?.showSession(activity) }
         // Mistral Vibe, the same way: its month's allowance and its sessions.
         vibe.$status
-            .sink { [weak self] status in self?.model.vibe = status }
+            .sink { [weak self] status in
+                self?.model.vibe = status
+                self?.watchLimits(vibe: status)
+            }
             .store(in: &cancellables)
         vibe.onEvent = { [weak self] activity in self?.showSession(activity) }
 
@@ -222,6 +230,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                    url: URL(string: "https://github.com"))
                     case "focus": .focus(on: true)
                     case "focusoff": .focus(on: false)
+                    case "limit": .limitWarning(tool: .claudeSession, percent: 82,
+                                                resets: Date().addingTimeInterval(80 * 60))
+                    case "limit90": .limitWarning(tool: .claudeSession, percent: 91,
+                                                  resets: Date().addingTimeInterval(25 * 60))
+                    case "limitweek": .limitWarning(tool: .claudeWeek, percent: 80,
+                                                    resets: Date().addingTimeInterval(3 * 86400))
+                    case "limitvibe": .limitWarning(tool: .vibe, percent: 90,
+                                                    resets: Date().addingTimeInterval(5 * 86400))
+                    case "limitreset": .limitReset(tool: .claudeSession, percent: 0)
                     default: nil
                     }
                     if let activity { self?.activityPeek.show(activity) }
@@ -384,6 +401,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         FocusWatcher.shared.setEnabled(Preferences.showFocusPeek)
         ClipboardStore.shared.setEnabled(Preferences.showClipboard)
         NotchTap.shared.setEnabled(Preferences.notchTap || NotchTap.debug)
+    }
+
+    /// Says when Claude Code's session or week passes 80 or 90 %, and when
+    /// it is back — see `LimitWatch`.
+    private func watchLimits(claude status: ClaudeStatus?) {
+        guard let status else {
+            limitWatch.forget(.claudeSession)
+            limitWatch.forget(.claudeWeek)
+            return
+        }
+        let usage = status.usage
+        let messages = [
+            limitWatch.update(.claudeSession, percent: usage?.sessionPercent, resets: usage?.sessionResets),
+            limitWatch.update(.claudeWeek, percent: usage?.weekPercent, resets: usage?.weekResets),
+        ].compactMap { $0 }
+        // Both at once is the week's: it says more.
+        if let message = messages.last, Preferences.showLimitWarnings { activityPeek.show(message) }
+    }
+
+    /// The same for Vibe's month.
+    private func watchLimits(vibe status: VibeStatus?) {
+        guard let status else { limitWatch.forget(.vibe); return }
+        if let message = limitWatch.update(.vibe, percent: status.usage?.percent, resets: status.usage?.resets),
+           Preferences.showLimitWarnings {
+            activityPeek.show(message)
+        }
     }
 
     /// A Claude Code or Vibe session's message. One that says a session is

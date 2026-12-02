@@ -45,6 +45,10 @@ enum NotchActivity: Equatable {
     case githubRelease(repo: String, tag: String, url: URL? = nil)
     /// A Focus went on, or off.
     case focus(on: Bool)
+    /// Claude Code's or Vibe's limit has passed 80 or 90 % — see `LimitWatch`.
+    case limitWarning(tool: LimitTool, percent: Int, resets: Date?)
+    /// A limit that had warned is back: its window has rolled over.
+    case limitReset(tool: LimitTool, percent: Int)
 
     /// The process of the Claude Code or Vibe session this is about, for a
     /// click to go to.
@@ -109,7 +113,7 @@ enum NotchActivity: Equatable {
         case .charging, .lowBattery, .headphones, .focus: 3
         case .meeting, .timerDone, .pomodoro, .update, .claudeWaiting, .claudeDone,
              .vibeWaiting, .vibeDone, .sessionsWaiting, .fileArrived,
-             .githubPush, .githubChecksFailed, .githubRelease: 6
+             .githubPush, .githubChecksFailed, .githubRelease, .limitWarning, .limitReset: 6
         }
     }
 
@@ -119,7 +123,8 @@ enum NotchActivity: Equatable {
     var waitsForClose: Bool {
         switch self {
         case .lowBattery, .meeting, .timerDone, .pomodoro, .update, .claudeWaiting, .vibeWaiting,
-             .sessionsWaiting, .fileArrived, .githubPush, .githubChecksFailed, .githubRelease: true
+             .sessionsWaiting, .fileArrived, .githubPush, .githubChecksFailed, .githubRelease,
+             .limitWarning, .limitReset: true
         // Finished while the panel was open: you were here, and saw it.
         case .charging, .headphones, .claudeDone, .vibeDone, .focus: false
         }
@@ -207,7 +212,51 @@ enum NotchActivity: Equatable {
                          detail: on ? L.t("Notifications are silenced", "Oznámení jsou ztišená")
                                     : L.t("Notifications are back", "Oznámení zase chodí"),
                          trailing: "", plate: .soft)
+        case .limitWarning(let tool, let percent, let resets):
+            // Amber at 80, red from 90: how close, and when it comes back.
+            ActivityLook(symbol: "gauge.with.dots.needle.67percent",
+                         tint: percent >= 90 ? ActivityLook.red : ActivityLook.amber,
+                         title: Self.limitTitle(tool, percent: percent),
+                         detail: Self.limitDetail(tool, resets: resets, now: Date()), trailing: "")
+        case .limitReset(let tool, let percent):
+            ActivityLook(symbol: "arrow.counterclockwise.circle.fill", tint: ActivityLook.green,
+                         title: Self.resetTitle(tool), detail: Self.resetDetail(tool, percent: percent),
+                         trailing: "")
         }
+    }
+
+    /// "Claude Code: 80 % used", "Claude Code: 90 % of the week", "Vibe: 80 % of the month".
+    nonisolated static func limitTitle(_ tool: LimitTool, percent: Int) -> String {
+        switch tool {
+        case .claudeSession: L.t("Claude Code: \(percent) % used", "Claude Code: využito \(percent) %")
+        case .claudeWeek: L.t("Claude Code: \(percent) % of the week", "Claude Code: \(percent) % týdne")
+        case .vibe: L.t("Vibe: \(percent) % of the month", "Vibe: \(percent) % měsíce")
+        }
+    }
+
+    /// When it comes back: "resets in 1 h 20 min". The title already says
+    /// which limit, and on a display without a cutout both share one line.
+    nonisolated static func limitDetail(_ tool: LimitTool, resets: Date?, now: Date) -> String {
+        switch tool {
+        case .claudeSession:
+            resets.map { ClaudeStatus.countdown(to: $0, now: now) } ?? L.t("Session", "Relace")
+        case .claudeWeek:
+            resets.map { ClaudeStatus.day($0) } ?? L.t("Week", "Týden")
+        case .vibe:
+            resets.map { VibeStatus.day($0) } ?? L.t("Month", "Měsíc")
+        }
+    }
+
+    nonisolated static func resetTitle(_ tool: LimitTool) -> String {
+        switch tool {
+        case .claudeSession: L.t("Claude Code is back", "Claude Code je zpět")
+        case .claudeWeek: L.t("A new week for Claude Code", "Nový týden pro Claude Code")
+        case .vibe: L.t("Vibe is back", "Vibe je zpět")
+        }
+    }
+
+    nonisolated static func resetDetail(_ tool: LimitTool, percent: Int) -> String {
+        L.t("\(percent) % used", "využito \(percent) %")
     }
 
     /// A "waiting" message as it should be said given every session there

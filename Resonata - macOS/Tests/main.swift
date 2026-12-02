@@ -1471,6 +1471,46 @@ do {
           "Hidden notch: in the menu bar beside it")
 }
 
+// Limit warnings: once at 80, once at 90, back when the window rolls over.
+do {
+    var watch = LimitWatch()
+    check(watch.update(.claudeSession, percent: 70, resets: nil) == nil, "limit: the first reading only sets where things are")
+    check(watch.update(.claudeSession, percent: 79, resets: nil) == nil, "limit: under 80, nothing")
+    check(watch.update(.claudeSession, percent: 81, resets: nil) == .limitWarning(tool: .claudeSession, percent: 81, resets: nil),
+          "limit: past 80, a warning")
+    check(watch.update(.claudeSession, percent: 85, resets: nil) == nil, "limit: 80 said once")
+    check(watch.update(.claudeSession, percent: 90, resets: nil) == .limitWarning(tool: .claudeSession, percent: 90, resets: nil),
+          "limit: past 90, once more")
+    check(watch.update(.claudeSession, percent: 97, resets: nil) == nil, "limit: 90 said once")
+    check(watch.update(.claudeSession, percent: 2, resets: nil) == .limitReset(tool: .claudeSession, percent: 2),
+          "limit: the window rolled over, it is back")
+    check(watch.update(.claudeSession, percent: 83, resets: nil) == .limitWarning(tool: .claudeSession, percent: 83, resets: nil),
+          "limit: a new window warns again")
+
+    var jump = LimitWatch()
+    _ = jump.update(.vibe, percent: 50, resets: nil)
+    check(jump.update(.vibe, percent: 93, resets: nil) == .limitWarning(tool: .vibe, percent: 93, resets: nil)
+          && jump.update(.vibe, percent: 95, resets: nil) == nil, "limit: jumping past both says 90 alone")
+
+    var started = LimitWatch()
+    check(started.update(.claudeWeek, percent: 86, resets: nil) == nil, "limit: started at 86, no warning")
+    check(started.update(.claudeWeek, percent: 88, resets: nil) == nil, "limit: started past 80, 80 counts as said")
+    check(started.update(.claudeWeek, percent: 91, resets: nil) == .limitWarning(tool: .claudeWeek, percent: 91, resets: nil),
+          "limit: started past 80, 90 still says")
+
+    var quiet = LimitWatch()
+    _ = quiet.update(.claudeSession, percent: 60, resets: nil)
+    check(quiet.update(.claudeSession, percent: 3, resets: nil) == nil, "limit: back without a warning first, nothing to say")
+    check(quiet.update(.claudeSession, percent: nil, resets: nil) == nil, "limit: no reading, nothing")
+
+    check(NotchActivity.limitTitle(.claudeSession, percent: 82) == "Claude Code: využito 82 %"
+          && NotchActivity.limitTitle(.vibe, percent: 90) == "Vibe: 90 % měsíce", "limit: the titles")
+    let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    check(NotchActivity.limitDetail(.claudeSession, resets: now.addingTimeInterval(80 * 60), now: now)
+          == "reset za 1 h 20 min", "limit: the session's detail says when it comes back")
+    check(NotchActivity.limitDetail(.claudeWeek, resets: nil, now: now) == "Týden", "limit: no reset time, which limit")
+}
+
 // The page the panel opens on.
 check(PanelTab.forOpening(current: .music, musicLive: false, usageShown: true, limitsByRule: false) == .usage,
       "Opening: nothing playing, the limits")

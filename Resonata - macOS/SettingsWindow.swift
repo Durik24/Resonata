@@ -56,6 +56,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.showGitHub) private var showGitHub = false
     @AppStorage(Preferences.Key.gitHubRepos) private var gitHubRepos = ""
     @AppStorage(Preferences.Key.showClipboard) private var showClipboard = false
+    @AppStorage(Preferences.Key.showLimitWarnings) private var showLimitWarnings = true
     @AppStorage(Preferences.Key.notchTap) private var notchTap = false
     @AppStorage(Preferences.Key.tapSensitivity) private var tapSensitivity = TapSensitivity.gentle.rawValue
     @ObservedObject private var tap = NotchTap.shared
@@ -201,11 +202,13 @@ struct SettingsView: View {
                 Toggle(L.t("Download finished", "Dokončené stahování"), isOn: $showDownloadPeek)
                 Toggle(L.t("Screenshot taken", "Pořízený snímek obrazovky"), isOn: $showScreenshotPeek)
                 Toggle(L.t("Focus on and off", "Zapnutí a vypnutí soustředění"), isOn: $showFocusPeek)
+                Toggle(L.t("Claude Code or Vibe limit running out", "Docházející limit Claude Code nebo Vibe"),
+                       isOn: $showLimitWarnings)
             } header: {
                 Text(L.t("Messages in the notch", "Zprávy v notchi"))
             } footer: {
-                Text(L.t("They slide out of the closed notch for a moment. While the panel is open, a reminder, low battery or the end of the timer wait until you close it. A download or a screenshot drops down under the notch: click it to see it in Finder, or drag it out. For those two macOS asks once whether Resonata may read the folder, and for Focus whether it may know that one is on.",
-                         "Na chvíli se vysunou ze zavřeného notche. Když je panel zrovna otevřený, připomínka, slabá baterie a konec časovače počkají, až ho zavřeš. Stažený soubor a snímek obrazovky sjedou pod notch: klik ho ukáže ve Finderu, nebo ho odtáhni. U těch dvou se macOS jednou zeptá, jestli Resonata smí číst složku, a u soustředění, jestli smí vědět, že je zapnuté."))
+                Text(L.t("They slide out of the closed notch for a moment. While the panel is open, a reminder, low battery or the end of the timer wait until you close it. A download or a screenshot drops down under the notch: click it to see it in Finder, or drag it out. For those two macOS asks once whether Resonata may read the folder, and for Focus whether it may know that one is on. The limit message comes when Claude Code's session or week, or Vibe's month, passes 80 % and again at 90 %, and once more when it is back.",
+                         "Na chvíli se vysunou ze zavřeného notche. Když je panel zrovna otevřený, připomínka, slabá baterie a konec časovače počkají, až ho zavřeš. Stažený soubor a snímek obrazovky sjedou pod notch: klik ho ukáže ve Finderu, nebo ho odtáhni. U těch dvou se macOS jednou zeptá, jestli Resonata smí číst složku, a u soustředění, jestli smí vědět, že je zapnuté. Zpráva o limitu přijde, když relace nebo týden Claude Code či měsíc Vibe přesáhne 80 % a znovu 90 %, a ještě jednou, až se limit obnoví."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

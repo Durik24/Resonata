@@ -39,6 +39,7 @@ enum Preferences {
         static let gitHubRepos = "gitHubRepos"
         static let showClipboard = "showClipboard"
         static let timerStopsMusic = "timerStopsMusic"
+        static let showLimitWarnings = "showLimitWarnings"
         static let notchTap = "notchTap"
         static let tapSensitivity = "tapSensitivity"
     }
@@ -80,6 +81,7 @@ enum Preferences {
             Key.gitHubRepos: "",
             Key.showClipboard: false,
             Key.timerStopsMusic: false,
+            Key.showLimitWarnings: true,
             Key.notchTap: false,
             Key.tapSensitivity: TapSensitivity.gentle.rawValue,
             Key.quickApps: QuickApps.defaultPaths().joined(separator: "\n"),
@@ -145,6 +147,10 @@ enum Preferences {
 
     /// The clipboard's page in the open panel — see `ClipboardStore`.
     static var showClipboard: Bool { UserDefaults.standard.bool(forKey: Key.showClipboard) }
+
+    /// Claude Code's and Vibe's limits say when they pass 80 and 90 %, and
+    /// when they are back — see `LimitWatch`.
+    static var showLimitWarnings: Bool { UserDefaults.standard.bool(forKey: Key.showLimitWarnings) }
 
     /// The timer running out fades the music and pauses it — see `MusicSleep`.
     static var timerStopsMusic: Bool { UserDefaults.standard.bool(forKey: Key.timerStopsMusic) }
