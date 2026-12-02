@@ -461,5 +461,35 @@ Check(ClipRules.Shown("  a \n\n b ") == "a b" && ClipRules.Shortened("https://ww
 Check(ClipRules.Fitted(1000, 500, 160, 160) == (160, 80) && ClipRules.Fitted(10, 10, 160, 160) == (10, 10) && ClipRules.Fitted(0, 0, 44, 26) == (44, 26), "a picture is fitted into its box and never scaled up");
 Check(!TabInfo.Shown.Contains(PanelTab.Clipboard) && PanelTab.Clipboard.Title().Length > 0, "the clipboard's page is there only once switched on");
 
+
+// The Mac's 1.0.16 and 1.0.17: limit warnings, the page the panel opens on, the lyrics.
+var watch = new LimitWatch();
+Check(watch.Update(LimitTool.ClaudeSession, 85, null) is null, "the first reading after starting never warns, even past 80");
+Check(watch.Update(LimitTool.ClaudeSession, 88, null) is null, "and 80 is taken as already said");
+Check(watch.Update(LimitTool.ClaudeSession, 91, null) is NotchActivity.LimitWarning { Tool: LimitTool.ClaudeSession, Percent: 91 }, "crossing 90 is said");
+Check(watch.Update(LimitTool.ClaudeSession, 95, null) is null, "once");
+Check(watch.Update(LimitTool.ClaudeSession, 2, null) is NotchActivity.LimitReset { Percent: 2 }, "a drop after a warning says it is back");
+Check(watch.Update(LimitTool.ClaudeSession, 50, null) is null && watch.Update(LimitTool.ClaudeSession, 81, null) is NotchActivity.LimitWarning { Percent: 81 }, "the new window warns at 80 again");
+var jump = new LimitWatch();
+jump.Update(LimitTool.Vibe, 10, null);
+Check(jump.Update(LimitTool.Vibe, 93, null) is NotchActivity.LimitWarning { Percent: 93 } && jump.Update(LimitTool.Vibe, 94, null) is null, "jumping past both says only 90, once");
+var quiet = new LimitWatch();
+quiet.Update(LimitTool.ClaudeWeek, 60, null);
+Check(quiet.Update(LimitTool.ClaudeWeek, 5, null) is null, "a drop with no warning before it says nothing");
+Check(quiet.Update(LimitTool.ClaudeWeek, null, null) is null, "no reading says nothing");
+quiet.Forget(LimitTool.ClaudeWeek);
+Check(quiet.Update(LimitTool.ClaudeWeek, 85, null) is null, "switched off and on, it starts over");
+Check(NotchActivity.LimitTitle(LimitTool.ClaudeWeek, 90).Contains("90") && new NotchActivity.LimitWarning(LimitTool.Vibe, 91, null).Look.Tint == ActivityLook.Red
+    && new NotchActivity.LimitWarning(LimitTool.Vibe, 82, null).Look.Tint == ActivityLook.Amber, "amber at 80, red from 90");
+
+Check(OpeningPage.For(PanelTab.Music, false, true, false) == PanelTab.Usage, "nothing playing, the panel opens on the limits");
+Check(OpeningPage.For(PanelTab.Usage, true, true, true) == PanelTab.Music, "music back, on the music again");
+Check(OpeningPage.For(PanelTab.Usage, true, true, false) is null, "but not when the limits were chosen by hand");
+Check(OpeningPage.For(PanelTab.Notes, false, true, false) is null && OpeningPage.For(PanelTab.Music, false, false, false) is null, "any other page, or no limits page, is left alone");
+
+Check(LyricsRules.ShortTitle("Under Pressure - Remastered 2011") == "Under Pressure" && LyricsRules.ShortTitle("Song (feat. Someone) [From \"Film\"]") == "Song"
+    && LyricsRules.ShortTitle("(Intro)") == "(Intro)", "the lyrics' header has the song's short title");
+Check(LyricsRules.Window(40, 10, 5, above: 1) == (9, 5) && LyricsRules.Window(40, 0, 5, above: 1) == (0, 5), "one line above the sung one, three below");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

@@ -303,3 +303,78 @@ public static class ClipRules
         return (Math.Round(width * scale), Math.Round(height * scale));
     }
 }
+
+/// Which limit a warning is about.
+public enum LimitTool { ClaudeSession, ClaudeWeek, Vibe }
+
+/// Says when a limit is running out, and when it is back (the Mac's
+/// LimitWarning.swift).
+///
+/// Fed every reading of Claude Code's session and week and of Vibe's month.
+/// Crossing 80 % says so once, crossing 90 % once more; a reading that jumps
+/// past both says only 90. A limit that has warned and then drops right back
+/// — its window rolled over — says it is back. The first reading after
+/// starting only sets where things are: launching Resonata at 85 % doesn't
+/// tell you what you already knew the last time.
+public sealed class LimitWatch
+{
+    /// The levels that are said, lowest first.
+    public static readonly int[] Levels = [80, 90];
+
+    private readonly Dictionary<LimitTool, int> _last = [];
+    /// The highest level said for each limit in its current window.
+    private readonly Dictionary<LimitTool, int> _warned = [];
+
+    private static int? Reached(int percent) => Levels.Where(level => percent >= level).Select(level => (int?)level).LastOrDefault();
+
+    /// The message a new reading calls for, if any.
+    public NotchActivity? Update(LimitTool tool, int? percent, DateTime? resets)
+    {
+        if (percent is not { } now) return null;
+        var had = _last.TryGetValue(tool, out var before);
+        _last[tool] = now;
+        if (!had)
+        {
+            // Starting up: what is already past counts as said.
+            if (Reached(now) is { } past) _warned[tool] = past; else _warned.Remove(tool);
+            return null;
+        }
+        // Back: a big drop, or nearly empty again, after a warning.
+        if (now < before - 20 || (now < 10 && before >= 50))
+        {
+            var hadWarned = _warned.Remove(tool);
+            return hadWarned ? new NotchActivity.LimitReset(tool, now) : null;
+        }
+        if (Reached(now) is not { } level || level <= _warned.GetValueOrDefault(tool)) return null;
+        _warned[tool] = level;
+        return new NotchActivity.LimitWarning(tool, now, resets);
+    }
+
+    /// The limit is switched off: start over when it comes back.
+    public void Forget(LimitTool tool)
+    {
+        _last.Remove(tool);
+        _warned.Remove(tool);
+    }
+}
+
+/// Which page the panel opens on (the Mac's 1.0.16).
+public static class OpeningPage
+{
+    /// The page the panel should open on, or null to leave it where it was.
+    ///
+    /// With nothing playing, the limits — the tab already shows their ring,
+    /// so that is what the open is for. With music back, the music again,
+    /// but only if it was the limits page put there by this rule, not one
+    /// chosen by hand. Any other page is left alone.
+    public static PanelTab? For(PanelTab current, bool musicLive, bool usageShown, bool limitsByRule)
+    {
+        if (!usageShown) return null;
+        return current switch
+        {
+            PanelTab.Music when !musicLive => PanelTab.Usage,
+            PanelTab.Usage when musicLive && limitsByRule => PanelTab.Music,
+            _ => null,
+        };
+    }
+}

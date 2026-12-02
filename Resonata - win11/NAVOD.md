@@ -1,6 +1,6 @@
 # Resonata pro Windows — návod
 
-Přehrávač na pravém okraji obrazovky, kousek pod horním rohem: malý výstupek
+Přehrávač na pravém okraji obrazovky, kousek pod horním rohem: úzký výstupek
 bez textu, jen v barvě alba a s vlnkou, když něco hraje. Ukazuje, co zrovna hraje,
 texty písní, poznámky, zástupce aplikací, časovač a polici na soubory.
 Kdo chce, zapne si i limity a stav Claude Code a Mistral Vibe.
@@ -11,10 +11,10 @@ dalších přehrávačů.
 
 ## Instalace
 
-1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.2)
-   stáhni `Resonata-Setup-1.4.2.exe` a spusť ho. Je pro počítače s procesorem
+1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.3)
+   stáhni `Resonata-Setup-1.4.3.exe` a spusť ho. Je pro počítače s procesorem
    Intel nebo AMD. Na počítači s procesorem ARM (třeba Snapdragon X) běží taky,
-   jen přes emulaci a pomaleji; verze 1.4.2 vlastní Setup pro ARM nemá.
+   jen přes emulaci a pomaleji; verze 1.4.3 vlastní Setup pro ARM nemá.
 2. Když se objeví modré okno SmartScreen, klikni na **Další informace** a pak
    **Přesto spustit**. Instalátor není podepsaný placeným certifikátem.
 3. Windows se zeptá, jestli povolit aplikaci od **neznámého vydavatele**.
@@ -136,7 +136,11 @@ Claude Code and Mistral Vibe**.
   čekající první) a píšou, na co se ptají. Když čekají dvě a víc najednou,
   řekne to jedna zpráva.
 - Když nic nehraje, limity se ukážou na výstupku i na stránce Hudba místo
-  prázdného obalu. Jakmile začne hrát hudba, místo si vezme zpátky.
+  prázdného obalu a panel se otevře rovnou na stránce Limity. Jakmile začne
+  hrát hudba, místo si vezme zpátky.
+- Když limit relace, týdne nebo měsíce Vibe přejde 80 % a pak 90 %, vysune
+  se varování, a když se po něm obnoví, zpráva, že je zpět. Vypíná se v
+  **Settings → Claude Code and Mistral Vibe → Warn when a limit runs low**.
 
 Čte se jen z tohohle počítače. U Claude Code ze souborů relací a limity z jeho
 vlastního `/usage`: k tomu musí být nainstalovaný a přihlášený příkaz `claude`.

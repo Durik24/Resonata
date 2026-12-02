@@ -239,6 +239,7 @@ public sealed class MusicPage : Grid, IPage
         _progressBlock.Visibility = _controlsBlock.Visibility = _artist.Visibility =
             list ? Visibility.Collapsed : Visibility.Visible;
         _lyricsList.SetActive(list && _open);
+        UpdateTitle();
         UpdateLayoutForSettings();
     }
 
@@ -280,7 +281,7 @@ public sealed class MusicPage : Grid, IPage
     private void Refresh()
     {
         var track = _m.Track;
-        _title.Text = track?.Title ?? L.T("Nothing playing", "Nic nehraje");
+        UpdateTitle();
         _artist.Text = track?.Artist ?? "";
         _playIcon.Text = track?.IsPlaying == true ? Glyph.Pause : Glyph.Play;
         _total.Text = TimeText.Clock(track?.Duration ?? 0);
@@ -311,8 +312,32 @@ public sealed class MusicPage : Grid, IPage
     /// at the start over "0:00 / 0:00" read as broken.
     private bool IsLive => _m.Track is { } track && LiveRules.IsLive(track.Duration, _liveSettled);
 
+    /// Over the player, the song's title. Over the lyrics, one line: the
+    /// song's short title and the artist in the album's colour, so a long
+    /// title ends in "…" instead of squeezing the artist away.
+    private void UpdateTitle()
+    {
+        _title.Inlines.Clear();
+        if (_m.Track is not { } track)
+        {
+            _title.Text = L.T("Nothing playing", "Nic nehraje");
+            return;
+        }
+        if (!LyricsShown || track.Artist.Length == 0)
+        {
+            _title.Text = track.Title;
+            return;
+        }
+        _title.Inlines.Add(new System.Windows.Documents.Run(LyricsRules.ShortTitle(track.Title)));
+        _title.Inlines.Add(new System.Windows.Documents.Run("  " + track.Artist)
+        {
+            Foreground = Ui.AccentText(_m.Accent) is { } c ? Ui.Solid(c) : Ui.White(0.55), FontWeight = FontWeights.SemiBold,
+        });
+    }
+
     private void UpdateAccent()
     {
+        UpdateTitle();
         var text = Ui.AccentText(_m.Accent);
         _artist.Foreground = text is { } c ? Ui.Solid(c) : Ui.White(0.55);
         _lyricsList.Accent = text is { } l ? Ui.Solid(l) : Brushes.White;
@@ -484,13 +509,17 @@ public sealed class LyricsLine : Grid
     }
 }
 
-/// A few lines of the song at once, the one being sung picked out and kept
-/// in the middle; a click on a line jumps the song there. Redrawn only as a
-/// line begins, like the single line it stands in for.
+/// The lyrics view (the Mac's 1.0.16): the line being sung big, bold and
+/// white — wrapped onto a second line rather than cut short — with the line
+/// just sung small and faded above it and the coming lines dim below. As each
+/// line begins the column glides up into place. The edges fade out, so lines
+/// drift in and out rather than being cut off. A click on a line jumps the
+/// song there. Redrawn only as a line begins.
 public sealed class LyricsList : StackPanel
 {
+    /// One faded line above the sung one, it, and three under it.
     public const int Lines = 5;
-    private const double RowHeight = 17;
+    private const double SungSize = 16, OtherSize = 12;
 
     private readonly PanelModel _m;
     private readonly TextBlock[] _rows = new TextBlock[Lines];
@@ -498,23 +527,31 @@ public sealed class LyricsList : StackPanel
     /// Which line of the song each row is showing; -1 for none.
     private readonly int[] _lineOf = new int[Lines];
     private readonly Delay _next = new();
-    private Brush _accent = Brushes.White;
+    private readonly TranslateTransform _glide = new();
+    private int? _shownCurrent;
     private bool _active;
 
     public LyricsList(PanelModel model)
     {
         _m = model;
+        RenderTransform = _glide;
+        // Faded at the top and the bottom, as on the Mac.
+        OpacityMask = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromArgb(0, 0, 0, 0), 0), new(Color.FromArgb(140, 0, 0, 0), 0.16), new(Colors.Black, 0.3),
+            new(Colors.Black, 0.72), new(Color.FromArgb(0, 0, 0, 0), 1),
+        }, new Point(0.5, 0), new Point(0.5, 1));
         for (var i = 0; i < Lines; i++)
         {
             var slot = i;
-            var text = Ui.Label("", 12, FontWeights.Medium, Ui.White(0.4));
+            var text = Ui.Label("", OtherSize, FontWeights.SemiBold, Ui.White(0.42));
             text.VerticalAlignment = VerticalAlignment.Center;
             _rows[i] = text;
             _lineOf[i] = -1;
             // Transparent, not null: the whole row takes the click, not just the letters.
             var row = new Border
             {
-                Height = RowHeight, Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text,
+                Margin = new Thickness(0, 0, 0, 5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text,
                 ToolTip = L.T("Jump to this line", "Skočit na tenhle řádek"),
             };
             row.MouseLeftButtonUp += (_, e) => { Seek(slot); e.Handled = true; };
@@ -527,7 +564,9 @@ public sealed class LyricsList : StackPanel
         };
     }
 
-    public Brush Accent { set { _accent = value; Update(); } }
+    /// Kept for the call site: the sung line is white now, the album's
+    /// colour stays in the header.
+    public Brush Accent { set { } }
 
     public TextAlignment Alignment
     {
@@ -537,6 +576,7 @@ public sealed class LyricsList : StackPanel
     public void SetActive(bool active)
     {
         _active = active;
+        _shownCurrent = null;
         Update();
     }
 
@@ -554,18 +594,29 @@ public sealed class LyricsList : StackPanel
 
         var position = _m.Track?.Position(DateTime.Now) ?? 0;
         var current = Lrc.Index(lines, position);
-        var (start, count) = LyricsRules.Window(lines.Count, current, Lines);
+        var (start, count) = LyricsRules.Window(lines.Count, current, Lines, above: 1);
         for (var slot = 0; slot < Lines; slot++)
         {
             var index = slot < count ? start + slot : -1;
             _lineOf[slot] = index;
-            _slots[slot].Visibility = index < 0 ? Visibility.Hidden : Visibility.Visible;
+            _slots[slot].Visibility = index < 0 ? Visibility.Collapsed : Visibility.Visible;
             if (index < 0) continue;
             var sung = index == current;
-            _rows[slot].Text = lines[index].Text.Length == 0 ? "♪" : lines[index].Text;
-            _rows[slot].FontWeight = sung ? FontWeights.SemiBold : FontWeights.Medium;
-            _rows[slot].Foreground = sung ? _accent : Ui.White(0.4);
+            var past = current is { } c && index < c;
+            var row = _rows[slot];
+            row.Text = lines[index].Text.Length == 0 ? "♪" : lines[index].Text;
+            row.FontSize = sung ? SungSize : OtherSize;
+            row.FontWeight = sung ? FontWeights.Bold : FontWeights.SemiBold;
+            row.Foreground = sung ? Brushes.White : Ui.White(past ? 0.22 : 0.42);
+            // The sung line wraps onto two lines rather than being cut short.
+            row.TextWrapping = sung ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            row.MaxHeight = sung ? SungSize * 2.7 : double.PositiveInfinity;
         }
+
+        // A new line: the column glides up into place rather than jumping.
+        if (_shownCurrent is { } was && current is { } now && now == was + 1)
+            _glide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, TimeSpan.FromSeconds(0.45)) { EasingFunction = Ui.PageEase });
+        _shownCurrent = current;
 
         var next = (current ?? -1) + 1;
         if (_m.Track is { IsPlaying: true } && next < lines.Count)

@@ -429,6 +429,20 @@ public static class LyricsRules
     /// podcast's, a film's. None of those have synced lyrics, and what you
     /// watch is nobody's business: asked only for something with an artist
     /// that runs as long as a song does. A live stream has no length at all.
+    /// The song's name without what follows it in brackets — "(feat. …)",
+    /// "[From …]", "- Remastered 2011" — so the artist fits beside it in the
+    /// lyrics view's header. The whole title when nothing would be left.
+    public static string ShortTitle(string title)
+    {
+        var t = title;
+        var dash = t.IndexOf(" - ", StringComparison.Ordinal);
+        if (dash >= 0) t = t[..dash];
+        int open;
+        while ((open = t.LastIndexOfAny(['(', '['])) > 0) t = t[..open];
+        t = t.Trim();
+        return t.Length == 0 ? title : t;
+    }
+
     public static bool ShouldLookUp(Track track) =>
         !string.IsNullOrWhiteSpace(track.Artist) && track.Duration >= MinLength && track.Duration <= MaxLength;
 
@@ -457,10 +471,11 @@ public static class LyricsRules
 
     /// The lines in view around `current`: it in the middle where there are
     /// enough either side, the first or last few at the ends of the song.
-    public static (int Start, int Count) Window(int count, int? current, int visible)
+    /// `above`: how many lines over the current one, half of them unless said.
+    public static (int Start, int Count) Window(int count, int? current, int visible, int? above = null)
     {
         if (count <= visible) return (0, Math.Max(count, 0));
-        var start = Math.Clamp((current ?? 0) - visible / 2, 0, count - visible);
+        var start = Math.Clamp((current ?? 0) - (above ?? visible / 2), 0, count - visible);
         return (start, visible);
     }
 }

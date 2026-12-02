@@ -3,7 +3,7 @@
 The Windows version of [Resonata](<../Resonata - macOS/README.md>): now playing,
 synced lyrics, an album-coloured wave, notes, app shortcuts, a timer and a file
 shelf. Windows has no notch and its windows use the top of the screen, so here
-Resonata lives on the **right edge, a fifth of the way down**, as a small tab
+Resonata lives on the **right edge, a fifth of the way down**, as a slim tab
 on it with no words: the album's colour and a wave while something plays. In Hover
 mode, resting the pointer on the tab opens the whole panel, a tall little window
 of its own just off the edge, with the cover flying out of the tab into it;
@@ -83,7 +83,7 @@ the x64 build running emulated on ARM64 moves over to the native build at its
 next update. The ARM64 Setup's name doesn't start with `Resonata-Setup`, so the
 updater of 1.1.0 and older, which takes the first asset with that name, never
 fetches it. An ARM64 PC takes the x64 Setup from a release that has no ARM64
-one (1.4.0 to 1.4.2 are x64 only). Tag Windows releases `win-v1.2.3` and publish them with
+one (1.4.0 to 1.4.3 are x64 only). Tag Windows releases `win-v1.2.3` and publish them with
 "Set as latest" off (`gh release create --latest=false`): the Mac app reads the
 repository's latest release, so that has to stay the Mac's.
 
@@ -119,8 +119,9 @@ Looked up on LRCLIB only with *Lyrics* switched on in Settings, and only for
 songs: something with an artist that runs 30 s – 15 min, so not a podcast, a
 film or a live stream. When the exact match misses, the search result nearest
 the song's length is used, and none if the nearest is more than 10 s out.
-Click the lyric line for five lines of the song at once; click a line to jump
-there. A stream with no length shows **LIVE** instead of a bar stuck at 0:00.
+Click the lyric line for five lines of the song at once, as on the Mac since
+1.0.16: the sung line big and white, the one above faded, three dim below;
+click a line to jump there. A stream with no length shows **LIVE** instead of a bar stuck at 0:00.
 
 ## Differences from the Mac
 

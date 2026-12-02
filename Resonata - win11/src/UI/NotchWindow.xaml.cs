@@ -34,7 +34,7 @@ public partial class NotchWindow : Window
     private const double OpenGap = 12, OpenCorner = 24;
     /// The tab and the strip: how far they flare out along the edge at their
     /// two ends, and how round their corners away from the edge are.
-    private const double NubFlare = 5, NubCorner = 8, PillFlare = 6, PillCorner = 14;
+    private const double NubFlare = 3, NubCorner = 6, PillFlare = 6, PillCorner = 14;
     /// The column of icons: how far apart they are.
     private const double TabStep = 28;
     /// How long the pointer rests on the tab before it counts; in Hover mode,
@@ -48,7 +48,7 @@ public partial class NotchWindow : Window
     private readonly PanelModel _m;
     private readonly HotKey _hotKey = new();
     private readonly CoverView _pillCover = new(28), _nubCover = new(14);
-    private readonly AiRing _nubClaude = new(14, 2.5) { Margin = new Thickness(0, 0, 0, 8) }, _nubVibe = new(14, 2.5) { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly AiRing _nubClaude = new(10, 2) { Margin = new Thickness(0, 0, 0, 6) }, _nubVibe = new(10, 2) { Margin = new Thickness(0, 0, 0, 6) };
     private readonly AiRing _pillClaude = new(26, 3) { Margin = new Thickness(0, 0, 0, 6) }, _pillVibe = new(26, 3) { Margin = new Thickness(0, 0, 0, 6) };
     private readonly TextBlock _pillSymbol = Ui.Icon("", 16, Brushes.White);
     private readonly MusicBars _bars = new() { Height = 16 };
@@ -307,6 +307,9 @@ public partial class NotchWindow : Window
                 // Turned away from the music with the cover still in the
                 // air: it would hang over the next page until it landed.
                 if (_flying && _m.Tab != PanelTab.Music) EndFlight();
+                // A page turned by hand in the open panel is a choice the
+                // opening rule leaves alone from then on.
+                if (_m.IsExpanded) _limitsByRule = false;
                 ShowTab(_m.Tab);
                 break;
         }
@@ -522,7 +525,7 @@ public partial class NotchWindow : Window
             default:
                 // Under the pointer it swells: it has been found.
                 var held = _m.EdgeHeld;
-                _width.Target = PanelModel.NubWidth + (held ? 4 : 0);
+                _width.Target = PanelModel.NubWidth + (held ? 3 : 0);
                 _height.Target = _m.NubHeight + (held ? 8 : 0);
                 _edge.Target = -NubFlare;
                 _far.Target = NubCorner;
@@ -665,7 +668,10 @@ public partial class NotchWindow : Window
         var music = _pages.GetValueOrDefault(PanelTab.Music) as MusicPage;
         // The end that isn't the panel: what it's opening from, or closing to.
         var other = _m.IsExpanded ? _openingFrom : WantedLook;
-        if (music is null || _m.Tab != PanelTab.Music || _m.Track is null || (other == Look.Pill && _pillSymbol.Text.Length > 0))
+        // The tab has no cover of its own to grow out of or shrink into:
+        // the panel's cover simply fades in and out with the panel.
+        if (music is null || _m.Tab != PanelTab.Music || _m.Track is null || other == Look.Nub
+            || (other == Look.Pill && _pillSymbol.Text.Length > 0))
         {
             EndFlight();
             return;
@@ -783,6 +789,8 @@ public partial class NotchWindow : Window
     {
         if (tab is { } t) _m.Tab = t;
         if (_m.IsExpanded) return;
+        if (tab is null) ChoosePageForOpening();
+        else _limitsByRule = false;
         // Before the peek is put away below, which turns the pill back into the tab.
         _openingFrom = _look;
         _m.SongPeeking = false;
@@ -794,6 +802,19 @@ public partial class NotchWindow : Window
         _linger.Cancel();
         _lingering = false;
         _m.IsExpanded = true;
+    }
+
+    /// The limits page is open because nothing was playing — see `OpeningPage`.
+    private bool _limitsByRule;
+
+    /// Nothing playing, the panel opens on the limits; music back, on the
+    /// music again. Turned before the open, so no page turn shows.
+    private void ChoosePageForOpening()
+    {
+        if (_m.Tab != PanelTab.Usage) _limitsByRule = false;
+        if (OpeningPage.For(_m.Tab, _m.Track is not null, TabInfo.Shown.Contains(PanelTab.Usage), _limitsByRule) is not { } page) return;
+        _m.Tab = page;
+        _limitsByRule = page == PanelTab.Usage;
     }
 
     public void Collapse()

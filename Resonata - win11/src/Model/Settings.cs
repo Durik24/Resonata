@@ -195,6 +195,11 @@ public sealed class Settings : Observable
     private bool _showCalendar = true;
     public bool ShowCalendar { get => _showCalendar; set => Set(ref _showCalendar, value); }
 
+    /// Claude Code's and Vibe's limits say when they pass 80 and 90 %, and
+    /// when they are back — see `LimitWatch`. Only with either switched on.
+    private bool _showLimitWarnings = true;
+    public bool ShowLimitWarnings { get => _showLimitWarnings; set => Set(ref _showLimitWarnings, value); }
+
     /// A finished download, a screenshot: each said in a message.
     private bool _showDownloads;
     public bool ShowDownloads { get => _showDownloads; set => Set(ref _showDownloads, value); }

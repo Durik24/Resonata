@@ -25,6 +25,8 @@ public static class Glyph
     /// "BranchFork2"), a cross in a ring (ErrorBadge), a tag.
     public const string Clipboard = "", Camera = "", Link = "";
     public const string Branch = "", Failed = "", Tag = "";
+    /// Two arrows round (Refresh): a limit that is back.
+    public const string Refresh = "";
 
     public static string Battery(int percent, bool charging)
     {
@@ -166,12 +168,12 @@ public sealed class PanelModel : Observable
     public const double ExpandedHeight = 440;
     /// The tab on the screen's edge, short and with no words on it; its
     /// height takes in the flare at each end.
-    public const double NubWidth = 20;
-    public const double NubBaseHeight = 100;
+    public const double NubWidth = 12;
+    public const double NubBaseHeight = 275;
     /// The strip is long enough to say what's playing.
     public const double PillBaseHeight = 275;
     /// Each ring on it makes it this much longer.
-    public const double NubRingStep = 22;
+    public const double NubRingStep = 16;
     public double NubHeight => NubBaseHeight + AiRings * NubRingStep;
     /// The strip the tab grows into to say what's playing: along the edge,
     /// not out from it: the tab grown wider and longer.
@@ -210,6 +212,33 @@ public abstract record NotchActivity
     public sealed record GitHubChecksFailed(string Repo, string Detail, string? Url) : NotchActivity;
     /// A followed repository has a new release.
     public sealed record GitHubRelease(string Repo, string Tag, string? Url) : NotchActivity;
+    /// Claude Code's or Vibe's limit has passed 80 or 90 % — see `LimitWatch`.
+    public sealed record LimitWarning(LimitTool Tool, int Percent, DateTime? Resets) : NotchActivity;
+    /// A limit that had warned is back: its window has rolled over.
+    public sealed record LimitReset(LimitTool Tool, int Percent) : NotchActivity;
+
+    /// "Claude Code: 80 % used", "Claude Code: 90 % of the week", "Vibe: 80 % of the month".
+    public static string LimitTitle(LimitTool tool, int percent) => tool switch
+    {
+        LimitTool.ClaudeSession => L.T($"Claude Code: {percent} % used", $"Claude Code: využito {percent} %"),
+        LimitTool.ClaudeWeek => L.T($"Claude Code: {percent} % of the week", $"Claude Code: {percent} % týdne"),
+        _ => L.T($"Vibe: {percent} % of the month", $"Vibe: {percent} % měsíce"),
+    };
+
+    /// When it comes back: "resets in 1 h 20 min". The title already says which limit.
+    public static string LimitDetail(LimitTool tool, DateTime? resets, DateTime now) => tool switch
+    {
+        LimitTool.ClaudeSession => resets is { } r ? AiText.Countdown(r, now) : L.T("Session", "Relace"),
+        LimitTool.ClaudeWeek => resets is { } w ? AiText.Day(w) : L.T("Week", "Týden"),
+        _ => resets is { } m ? AiText.Date(m) : L.T("Month", "Měsíc"),
+    };
+
+    public static string ResetTitle(LimitTool tool) => tool switch
+    {
+        LimitTool.ClaudeSession => L.T("Claude Code is back", "Claude Code je zpět"),
+        LimitTool.ClaudeWeek => L.T("A new week for Claude Code", "Nový týden pro Claude Code"),
+        _ => L.T("Vibe is back", "Vibe je zpět"),
+    };
 
     public double Duration => this is Charging or LowBattery or Headphones ? 3 : 6;
 
@@ -255,6 +284,10 @@ public abstract record NotchActivity
         GitHubChecksFailed c => new(Glyph.Failed, ActivityLook.Coral, L.T("Checks failed", "Testy selhaly"),
             c.Detail.Length == 0 ? c.Repo : $"{c.Repo} · {c.Detail}", ""),
         GitHubRelease r => new(Glyph.Tag, ActivityLook.Sky, L.T("New release", "Nový release"), $"{r.Repo} · {r.Tag}", ""),
+        // Amber at 80, red from 90: how close, and when it comes back.
+        LimitWarning w => new(Glyph.Usage, w.Percent >= 90 ? ActivityLook.Red : ActivityLook.Amber, LimitTitle(w.Tool, w.Percent),
+            LimitDetail(w.Tool, w.Resets, DateTime.Now), ""),
+        LimitReset r => new(Glyph.Refresh, ActivityLook.Green, ResetTitle(r.Tool), L.T($"{r.Percent} % used", $"využito {r.Percent} %"), ""),
         _ => throw new InvalidOperationException(),
     };
 }

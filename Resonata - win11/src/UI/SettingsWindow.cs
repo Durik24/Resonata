@@ -106,6 +106,10 @@ public sealed class SettingsWindow : Window
         Add(Note(L.T(
             "A ring showing how much of the session limit is used, turning while a session works and amber while one waits for you; a session that stops to ask something, or finishes, slides out a message, and a click on it goes to the session's app. With nothing playing the limits are written out in the song's place, and the panel gets a page for them. Read from Claude Code on this PC: its session files, and the limits from its own /usage, for which the claude command has to be installed and signed in.",
             "Kroužek ukazuje, kolik z limitu relace je využito; točí se, dokud nějaká relace pracuje, a je jantarový, když na tebe čeká. Když se relace na něco zeptá nebo skončí, vysune se zpráva a kliknutí na ni přepne do aplikace relace. Když nic nehraje, limity se rozepíšou na místě skladby, a v panelu k nim přibude stránka. Čte se z Claude Code na tomhle PC: ze souborů relací, a limity z jeho vlastního /usage, k čemuž musí být nainstalovaný a přihlášený příkaz claude.")));
+        Add(Toggle(L.T("Warn when a limit runs low", "Upozornit, když dochází limit"), S.ShowLimitWarnings, v => S.ShowLimitWarnings = v));
+        Add(Note(L.T(
+            "At 80 % and again at 90 % of Claude Code's session or week, or of Vibe's month, a short message slides out; when the limit resets after a warning, one saying it is back.",
+            "Při 80 % a znovu při 90 % relace nebo týdne Claude Code nebo měsíce Vibe se vysune krátká zpráva, a když se limit po varování obnoví, zpráva, že je zpět.")));
         Add(Toggle(L.T("Mistral Vibe on the tab", "Mistral Vibe na výstupku"), S.ShowVibe, v => S.ShowVibe = v));
         Add(Note(L.T(
             "The same for Vibe: a ring for the month's Vibe allowance, and a message when a session asks for an approval or finishes. Read from Vibe on this PC: its session files, and the allowance from Mistral through Vibe's own code and sign-in. Resonata never sees the key.",

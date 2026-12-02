@@ -129,6 +129,32 @@ public partial class App : Application
         _claude = new ClaudeMonitor(_model) { OnEvent = Said };
         _vibe = new VibeMonitor(_model) { OnEvent = Said };
 
+        // When a limit runs low, and when it is back.
+        var limits = new LimitWatch();
+        _model.PropertyChanged += (_, e) =>
+        {
+            NotchActivity? said = null;
+            if (e.PropertyName == nameof(PanelModel.Claude))
+            {
+                if (_model.Claude is not { } claude)
+                {
+                    limits.Forget(LimitTool.ClaudeSession);
+                    limits.Forget(LimitTool.ClaudeWeek);
+                    return;
+                }
+                var u = claude.Usage;
+                var session = limits.Update(LimitTool.ClaudeSession, u?.SessionPercent, u?.SessionResets);
+                var week = limits.Update(LimitTool.ClaudeWeek, u?.WeekPercent, u?.WeekResets);
+                said = week ?? session;
+            }
+            else if (e.PropertyName == nameof(PanelModel.Vibe))
+            {
+                if (_model.Vibe is not { } vibe) { limits.Forget(LimitTool.Vibe); return; }
+                said = limits.Update(LimitTool.Vibe, vibe.Usage?.Percent, vibe.Usage?.Resets);
+            }
+            if (said is not null && Settings.Current.ShowLimitWarnings) _activityPeek.Show(said);
+        };
+
         // What the Mac's 1.0.15 brought, each off until switched on: a
         // finished download and a screenshot, GitHub's news, the clipboard's page.
         _files.OnArrival = file => _activityPeek.Show(new NotchActivity.FileArrived(file));
