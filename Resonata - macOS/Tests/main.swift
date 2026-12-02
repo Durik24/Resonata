@@ -1644,6 +1644,48 @@ check(tapRun(end: 9.7) { d, out in
     fingertip(&d, &out, at: 9.5); still(&d, &out, from: 9.6, to: 9.7)
 } == [.tap], "Tap: follows the room after a lamp goes off")
 
+// MARK: - Tap hours
+
+do {
+    var prague = Calendar(identifier: .gregorian)
+    prague.timeZone = TimeZone(identifier: "Europe/Prague")!
+    func at(_ day: Int, _ hour: Int, _ minute: Int = 0, month: Int = 12) -> Date {
+        prague.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+    func clock(_ d: Date?) -> String {
+        guard let d else { return "never" }
+        let p = prague.dateComponents([.day, .hour, .minute], from: d)
+        return "\(p.day!). \(p.hour!):\(p.minute!)"
+    }
+    let day = TapHours(from: 6 * 60, until: 19 * 60)
+    check(!day.isOn(at: at(1, 0, 55), calendar: prague), "Tap hours: off just before 1 at night")
+    check(!day.isOn(at: at(1, 5, 59), calendar: prague), "Tap hours: still off at 5:59")
+    check(day.isOn(at: at(1, 6), calendar: prague), "Tap hours: on at 6:00")
+    check(day.isOn(at: at(1, 18, 59), calendar: prague), "Tap hours: on at 18:59")
+    check(!day.isOn(at: at(1, 19), calendar: prague), "Tap hours: off at 19:00")
+    check(clock(day.nextChange(after: at(1, 0, 55), calendar: prague)) == "1. 6:0",
+          "Tap hours: at night the next change is 6:00 the same morning",
+          clock(day.nextChange(after: at(1, 0, 55), calendar: prague)))
+    check(clock(day.nextChange(after: at(1, 12), calendar: prague)) == "1. 19:0",
+          "Tap hours: by day the next change is 19:00")
+    check(clock(day.nextChange(after: at(1, 19), calendar: prague)) == "2. 6:0",
+          "Tap hours: at 19:00 sharp the next change is tomorrow's 6:00",
+          clock(day.nextChange(after: at(1, 19), calendar: prague)))
+    let night = TapHours(from: 22 * 60, until: 6 * 60)
+    check(night.isOn(at: at(1, 23), calendar: prague) && night.isOn(at: at(2, 3), calendar: prague)
+          && !night.isOn(at: at(2, 12), calendar: prague), "Tap hours: over midnight")
+    let always = TapHours(from: 8 * 60, until: 8 * 60)
+    check(always.isOn(at: at(1, 3), calendar: prague) && always.nextChange(after: at(1, 3), calendar: prague) == nil,
+          "Tap hours: the same start and end is all day")
+    check(TapHours(from: -60, until: 1500) == TapHours(from: 23 * 60, until: 60), "Tap hours: wraps odd minutes")
+    // 29 March 2026: in Prague the clocks jump from 2:00 to 3:00.
+    let early = TapHours(from: 2 * 60 + 30, until: 19 * 60)
+    // 2:30 doesn't exist that night; the tap starts with the first minute that does.
+    check(clock(early.nextChange(after: at(29, 1, month: 3), calendar: prague)) == "29. 3:0",
+          "Tap hours: a start the clocks skip comes at 3:00",
+          clock(early.nextChange(after: at(29, 1, month: 3), calendar: prague)))
+}
+
 // The stamp's end was taken as a UTF-16 offset and walked as a count of
 // characters. Anything wider than one UTF-16 unit before the stamp walked
 // past the end of the string — a crash, not a wrong answer — so this runs

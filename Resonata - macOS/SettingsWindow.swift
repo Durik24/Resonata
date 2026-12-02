@@ -59,6 +59,9 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.showLimitWarnings) private var showLimitWarnings = true
     @AppStorage(Preferences.Key.notchTap) private var notchTap = false
     @AppStorage(Preferences.Key.tapSensitivity) private var tapSensitivity = TapSensitivity.gentle.rawValue
+    @AppStorage(Preferences.Key.tapByDay) private var tapByDay = true
+    @AppStorage(Preferences.Key.tapFrom) private var tapFrom = 6 * 60
+    @AppStorage(Preferences.Key.tapUntil) private var tapUntil = 19 * 60
     @ObservedObject private var tap = NotchTap.shared
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var calendar = CalendarStore.shared
@@ -117,10 +120,22 @@ struct SettingsView: View {
                     Picker(L.t("Tap", "Ťuknutí"), selection: $tapSensitivity) {
                         ForEach(TapSensitivity.allCases) { Text($0.title).tag($0.rawValue) }
                     }
+                    Toggle(L.t("Only by day", "Jen přes den"), isOn: $tapByDay)
+                    if tapByDay {
+                        Picker(L.t("Listens from", "Zapne se v"), selection: $tapFrom) {
+                            ForEach(Self.tapHourChoices(tapFrom), id: \.self) { Text(Self.clock($0)).tag($0) }
+                        }
+                        Picker(L.t("Rests from", "Vypne se v"), selection: $tapUntil) {
+                            ForEach(Self.tapHourChoices(tapUntil), id: \.self) { Text(Self.clock($0)).tag($0) }
+                        }
+                    }
                     LabeledContent(L.t("Right now", "Právě teď")) {
                         switch tap.state {
                         case .ready: Text(L.t("Ready", "Připraveno")).foregroundStyle(.green)
                         case .tooDark: Text(L.t("Too dark to tap", "Na ťuknutí je moc tma")).foregroundStyle(.orange)
+                        case .resting:
+                            Text(L.t("Off until \(Self.clock(tapFrom))", "Vypnuto do \(Self.clock(tapFrom))"))
+                                .foregroundStyle(.secondary)
                         case .off: Text(L.t("Starting…", "Spouští se…")).foregroundStyle(.secondary)
                         }
                     }
@@ -140,6 +155,12 @@ struct SettingsView: View {
                              "Ťukni na rámeček kousek vlevo od kamery a panel se otevře nebo zavře. Displej MacBooku dotyk necítí, takže Resonata čte senzor světla, který pod prstem ztmavne, a malý otřes: jedno bez druhého se nepočítá. Potřebuje v místnosti trochu světla a nedělá nic, když se hýbe víkem."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if tapByDay {
+                        Text(L.t("At night it rests: in a dim room a hand passing over the screen darkens the sensor almost as much as a finger, and the panel would open on its own.",
+                                 "V noci odpočívá: v šeru ztmaví senzor i ruka, která jen přejede nad displejem, skoro stejně jako prst, a panel by se otevíral sám."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
 
@@ -379,6 +400,22 @@ struct SettingsView: View {
     private var customColour: Binding<Color> {
         Binding(get: { Color(hex: customHex) ?? .white },
                 set: { customHex = $0.hex })
+    }
+
+    /// Whole hours, plus the stored time when it isn't one (set by hand),
+    /// so the picker never shows blank.
+    static func tapHourChoices(_ current: Int) -> [Int] {
+        let hours = Array(stride(from: 0, to: 1440, by: 60))
+        return hours.contains(current) ? hours : (hours + [current]).sorted()
+    }
+
+    /// Minutes after midnight as the Mac writes a time: 19:00, or 7:00 PM.
+    static func clock(_ minutes: Int) -> String {
+        var parts = DateComponents()
+        parts.hour = minutes / 60
+        parts.minute = minutes % 60
+        let date = Calendar.current.date(from: parts) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
     }
 }
 

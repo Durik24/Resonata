@@ -42,6 +42,9 @@ enum Preferences {
         static let showLimitWarnings = "showLimitWarnings"
         static let notchTap = "notchTap"
         static let tapSensitivity = "tapSensitivity"
+        static let tapByDay = "tapByDay"
+        static let tapFrom = "tapFrom"
+        static let tapUntil = "tapUntil"
     }
 
     /// Call before anything reads a preference.
@@ -84,6 +87,9 @@ enum Preferences {
             Key.showLimitWarnings: true,
             Key.notchTap: false,
             Key.tapSensitivity: TapSensitivity.gentle.rawValue,
+            Key.tapByDay: true,
+            Key.tapFrom: 6 * 60,
+            Key.tapUntil: 19 * 60,
             Key.quickApps: QuickApps.defaultPaths().joined(separator: "\n"),
         ])
     }
@@ -160,6 +166,14 @@ enum Preferences {
 
     static var tapSensitivity: TapSensitivity {
         TapSensitivity(rawValue: UserDefaults.standard.string(forKey: Key.tapSensitivity) ?? "") ?? .gentle
+    }
+
+    /// When the tap listens; nil is all day. In minutes after midnight —
+    /// Settings offers whole hours. See `TapHours`.
+    static var tapHours: TapHours? {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: Key.tapByDay) else { return nil }
+        return TapHours(from: d.integer(forKey: Key.tapFrom), until: d.integer(forKey: Key.tapUntil))
     }
 
     /// The Pomodoro lengths the user has set — see `PomodoroPlan`.

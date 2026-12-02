@@ -14,7 +14,10 @@ import IOKit.hid
 /// for three seconds after, nothing counts, since tilting the screen does both.
 ///
 /// It needs some light in the room: with the sensor already near zero there
-/// is no shadow to see, so in the dark the tap simply does nothing.
+/// is no shadow to see, so in the dark the tap simply does nothing. In a dim
+/// evening room it is worse than nothing: a hand passing over the screen
+/// takes away most of what little light there is, and the panel opens on its
+/// own. So by default it rests at night, 19:00 to 6:00 — see `TapHours`.
 ///
 /// The sensors are read through IOKit's HID interface, the way macOS's own
 /// sensor drivers publish them. That isn't a documented API for apps: a
@@ -24,7 +27,8 @@ import IOKit.hid
 final class NotchTap: ObservableObject {
     static let shared = NotchTap()
 
-    enum State { case off, tooDark, ready }
+    /// `resting`: outside the hours it listens, until they come round again.
+    enum State { case off, tooDark, ready, resting }
     /// Whether a tap would work right now — for the line in Settings.
     @Published private(set) var state = State.off
 
@@ -44,6 +48,9 @@ final class NotchTap: ObservableObject {
     private var running = false
     private var enabled = false
     private var asleep = false
+    /// Nil: all day.
+    private var hours: TapHours?
+    private var hoursTimer: Timer?
     private var observers: [NSObjectProtocol] = []
 
     private init() {
@@ -70,24 +77,50 @@ final class NotchTap: ObservableObject {
                 MainActor.assumeIsolated { NotchTap.shared.asleep = false; NotchTap.shared.update() }
             })
         }
+        // The clock set by hand, or a new time zone, moves the hours.
+        for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { NotchTap.shared.update() }
+            })
+        }
     }
 
-    func setEnabled(_ on: Bool, sensitivity: TapSensitivity = Preferences.tapSensitivity) {
+    func setEnabled(_ on: Bool, sensitivity: TapSensitivity = Preferences.tapSensitivity,
+                    hours: TapHours? = Preferences.tapHours) {
         detector.sensitivity = sensitivity
-        guard on != enabled else { return }
+        guard on != enabled || hours != self.hours else { return }
         enabled = on
+        self.hours = hours
         update()
     }
 
     private func update() {
-        let want = enabled && !asleep
+        hoursTimer?.invalidate(); hoursTimer = nil
+        let now = Date()
+        let inHours = hours?.isOn(at: now) ?? true
+        let want = enabled && !asleep && inHours
         if want, !running { start() } else if !want, running { stop() }
+        guard enabled, let hours else { return }
+        if !inHours { state = .resting }
+        // Wake at the next start or end. A timer doesn't count the time the
+        // Mac sleeps, so waking up runs `update` again and sets a new one.
+        if let next = hours.nextChange(after: now) {
+            let timer = Timer(fire: next.addingTimeInterval(1), interval: 0, repeats: false) { _ in
+                MainActor.assumeIsolated { NotchTap.shared.update() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            hoursTimer = timer
+        }
+        if Self.debug {
+            NSLog("tap: hours \(hours.from / 60):\(String(format: "%02d", hours.from % 60))–\(hours.until / 60):\(String(format: "%02d", hours.until % 60)), \(inHours ? "listening" : "resting"), next change \(hours.nextChange(after: now).map { "\($0)" } ?? "never")")
+        }
     }
 
     // MARK: Sensors
 
     private func start() {
         running = true
+        state = .off
         detector.reset()
         wakeSensors()
 
@@ -246,6 +279,37 @@ final class NotchTap: ObservableObject {
         case .rejected(let reason):
             if Self.debug { NSLog("tap: ignored, \(reason) (\(detector.debugLine))") }
         }
+    }
+}
+
+/// The part of the day the tap listens, in minutes after midnight on the
+/// Mac's clock: from `from` until `until`. `from` after `until` runs over
+/// midnight; the two the same is all day.
+struct TapHours: Equatable {
+    var from: Int
+    var until: Int
+
+    init(from: Int, until: Int) {
+        self.from = ((from % 1440) + 1440) % 1440
+        self.until = ((until % 1440) + 1440) % 1440
+    }
+
+    func isOn(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard from != until else { return true }
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        return from < until ? (minute >= from && minute < until) : (minute >= from || minute < until)
+    }
+
+    /// The next moment `isOn` changes after `date`; nil when it never does.
+    /// On the night the clocks go forward an hour that doesn't exist becomes
+    /// the next one that does.
+    func nextChange(after date: Date, calendar: Calendar = .current) -> Date? {
+        guard from != until else { return nil }
+        let target = isOn(at: date, calendar: calendar) ? until : from
+        return calendar.nextDate(after: date,
+                                 matching: DateComponents(hour: target / 60, minute: target % 60, second: 0),
+                                 matchingPolicy: .nextTime)
     }
 }
 
