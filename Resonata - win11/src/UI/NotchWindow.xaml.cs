@@ -47,7 +47,7 @@ public partial class NotchWindow : Window
 
     private readonly PanelModel _m;
     private readonly HotKey _hotKey = new();
-    private readonly CoverView _pillCover = new(28), _nubCover = new(14);
+    private readonly CoverView _pillCover = new(28), _nubCover = new(10);
     private readonly AiRing _nubClaude = new(10, 2) { Margin = new Thickness(0, 0, 0, 6) }, _nubVibe = new(10, 2) { Margin = new Thickness(0, 0, 0, 6) };
     private readonly AiRing _pillClaude = new(26, 3) { Margin = new Thickness(0, 0, 0, 6) }, _pillVibe = new(26, 3) { Margin = new Thickness(0, 0, 0, 6) };
     private readonly TextBlock _pillSymbol = Ui.Icon("", 16, Brushes.White);
@@ -107,8 +107,16 @@ public partial class NotchWindow : Window
     private const double SleepAgainSeconds = 3, EdgeTouchSeconds = 0.15;
 
     /// The cover flying between the tab or the strip and the panel (see `StartFlight`).
-    private readonly CoverView _flyingCover = new(32) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    /// Laid out once at the panel's size and only scaled and moved in flight:
+    /// resized every frame, it was laid out again and rounded to whole pixels
+    /// each time, and visibly trembled.
+    private readonly CoverView _flyingCover = new(32)
+    {
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+        Visibility = Visibility.Collapsed, UseLayoutRounding = false, SnapsToDevicePixels = false, RenderTransformOrigin = new Point(0, 0),
+    };
     private readonly TranslateTransform _flyingShift = new();
+    private readonly ScaleTransform _flyingScale = new();
     private bool _flying;
     private Rect _flightFrom, _flightTo;
     private static readonly bool Trace = Environment.GetEnvironmentVariable("RESONATA_TRACE") == "1";
@@ -149,7 +157,8 @@ public partial class NotchWindow : Window
         _timerBadge.VerticalAlignment = VerticalAlignment.Center;
         _timerBadge.TextTrimming = TextTrimming.None;
 
-        _flyingCover.RenderTransform = _flyingShift;
+        _flyingCover.RenderTransform = new TransformGroup { Children = { _flyingScale, _flyingShift } };
+        RenderOptions.SetBitmapScalingMode(_flyingCover, BitmapScalingMode.HighQuality);
         Shape.Children.Add(_flyingCover);
         CoverSlot.Children.Add(_pillCover);
         NubCoverSlot.Children.Add(_nubCover);
@@ -368,7 +377,7 @@ public partial class NotchWindow : Window
             _wash.GradientStops[i].BeginAnimation(GradientStop.ColorProperty,
                 new ColorAnimation(targets[i], TimeSpan.FromSeconds(0.45)) { EasingFunction = Anim.EaseInOut });
         // The tab is all colour: there is nothing else on it to say what plays.
-        Color[] nub = [At(0.8), At(0.3)];
+        Color[] nub = [At(0.6), At(0.3)];
         for (var i = 0; i < nub.Length; i++)
             _nubTint.GradientStops[i].BeginAnimation(GradientStop.ColorProperty,
                 new ColorAnimation(nub[i], TimeSpan.FromSeconds(0.45)) { EasingFunction = Anim.EaseInOut });
@@ -403,8 +412,9 @@ public partial class NotchWindow : Window
         _bars.IsAnimating = live;
         _bars.Tint = Ui.White(live ? 0.85 : 0.35);
         // The tab's: a wave down it while a song is there, moving while it plays.
-        NubWave.Visibility = _m.Track is not null || NowForcedLive ? Visibility.Visible : Visibility.Collapsed;
-        NubWave.IsAnimating = live;
+        var song = _m.Track is not null || NowForcedLive;
+        NubCoverSlot.Visibility = NubBars.Visibility = song ? Visibility.Visible : Visibility.Collapsed;
+        NubBars.IsAnimating = live;
 
         _trailSymbol.Visibility = look is not null ? Visibility.Visible : Visibility.Collapsed;
         _trailSymbol.Text = look?.Trailing ?? "";
@@ -668,10 +678,7 @@ public partial class NotchWindow : Window
         var music = _pages.GetValueOrDefault(PanelTab.Music) as MusicPage;
         // The end that isn't the panel: what it's opening from, or closing to.
         var other = _m.IsExpanded ? _openingFrom : WantedLook;
-        // The tab has no cover of its own to grow out of or shrink into:
-        // the panel's cover simply fades in and out with the panel.
-        if (music is null || _m.Tab != PanelTab.Music || _m.Track is null || other == Look.Nub
-            || (other == Look.Pill && _pillSymbol.Text.Length > 0))
+        if (music is null || _m.Tab != PanelTab.Music || _m.Track is null || (other == Look.Pill && _pillSymbol.Text.Length > 0))
         {
             EndFlight();
             return;
@@ -696,6 +703,8 @@ public partial class NotchWindow : Window
         }
         _flying = true;
         _flyingCover.SetImage(_m.Artwork);
+        // Its size once, the panel's: from here on it is only scaled.
+        if (_flyingCover.Width != _flightTo.Width) _flyingCover.SetSize(_flightTo.Width);
         _flyingCover.Visibility = Visibility.Visible;
         _pillCover.Opacity = _nubCover.Opacity = 0;
         music.CoverInFlight(true);
@@ -707,7 +716,8 @@ public partial class NotchWindow : Window
     private void PlaceFlyingCover()
     {
         var frame = CoverFlight.Frame(_flightFrom, _flightTo, _gap.Value / OpenGap);
-        _flyingCover.SetSize(Math.Max(1, frame.Width));
+        var scale = Math.Max(0.01, frame.Width / Math.Max(1, _flightTo.Width));
+        _flyingScale.ScaleX = _flyingScale.ScaleY = scale;
         _flyingShift.X = frame.X;
         _flyingShift.Y = frame.Y;
     }

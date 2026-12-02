@@ -4,7 +4,7 @@ The Windows version of [Resonata](<../Resonata - macOS/README.md>): now playing,
 synced lyrics, an album-coloured wave, notes, app shortcuts, a timer and a file
 shelf. Windows has no notch and its windows use the top of the screen, so here
 Resonata lives on the **right edge, a fifth of the way down**, as a slim tab
-on it with no words: the album's colour and a wave while something plays. In Hover
+on it with no words: the album's colour, its cover small at the top and a few bars at the foot. In Hover
 mode, resting the pointer on the tab opens the whole panel, a tall little window
 of its own just off the edge, with the cover flying out of the tab into it;
 moving away closes it. In Click mode a click opens it and another closes it. The
@@ -83,7 +83,7 @@ the x64 build running emulated on ARM64 moves over to the native build at its
 next update. The ARM64 Setup's name doesn't start with `Resonata-Setup`, so the
 updater of 1.1.0 and older, which takes the first asset with that name, never
 fetches it. An ARM64 PC takes the x64 Setup from a release that has no ARM64
-one (1.4.0 to 1.4.3 are x64 only). Tag Windows releases `win-v1.2.3` and publish them with
+one (1.4.0 to 1.4.4 are x64 only). Tag Windows releases `win-v1.2.3` and publish them with
 "Set as latest" off (`gh release create --latest=false`): the Mac app reads the
 repository's latest release, so that has to stay the Mac's.
 

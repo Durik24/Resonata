@@ -1,7 +1,7 @@
 # Resonata pro Windows — návod
 
 Přehrávač na pravém okraji obrazovky, kousek pod horním rohem: úzký výstupek
-bez textu, jen v barvě alba a s vlnkou, když něco hraje. Ukazuje, co zrovna hraje,
+bez textu, v barvě alba, s malým obalem nahoře a pár pruhy dole. Ukazuje, co zrovna hraje,
 texty písní, poznámky, zástupce aplikací, časovač a polici na soubory.
 Kdo chce, zapne si i limity a stav Claude Code a Mistral Vibe.
 
@@ -11,10 +11,10 @@ dalších přehrávačů.
 
 ## Instalace
 
-1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.3)
-   stáhni `Resonata-Setup-1.4.3.exe` a spusť ho. Je pro počítače s procesorem
+1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.4)
+   stáhni `Resonata-Setup-1.4.4.exe` a spusť ho. Je pro počítače s procesorem
    Intel nebo AMD. Na počítači s procesorem ARM (třeba Snapdragon X) běží taky,
-   jen přes emulaci a pomaleji; verze 1.4.3 vlastní Setup pro ARM nemá.
+   jen přes emulaci a pomaleji; verze 1.4.4 vlastní Setup pro ARM nemá.
 2. Když se objeví modré okno SmartScreen, klikni na **Další informace** a pak
    **Přesto spustit**. Instalátor není podepsaný placeným certifikátem.
 3. Windows se zeptá, jestli povolit aplikaci od **neznámého vydavatele**.
