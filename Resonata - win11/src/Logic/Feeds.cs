@@ -357,24 +357,3 @@ public sealed class LimitWatch
         _warned.Remove(tool);
     }
 }
-
-/// Which page the panel opens on (the Mac's 1.0.16).
-public static class OpeningPage
-{
-    /// The page the panel should open on, or null to leave it where it was.
-    ///
-    /// With nothing playing, the limits — the tab already shows their ring,
-    /// so that is what the open is for. With music back, the music again,
-    /// but only if it was the limits page put there by this rule, not one
-    /// chosen by hand. Any other page is left alone.
-    public static PanelTab? For(PanelTab current, bool musicLive, bool usageShown, bool limitsByRule)
-    {
-        if (!usageShown) return null;
-        return current switch
-        {
-            PanelTab.Music when !musicLive => PanelTab.Usage,
-            PanelTab.Usage when musicLive && limitsByRule => PanelTab.Music,
-            _ => null,
-        };
-    }
-}

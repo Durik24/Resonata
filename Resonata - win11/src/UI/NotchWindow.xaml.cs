@@ -322,9 +322,6 @@ public partial class NotchWindow : Window
                 // Turned away from the music with the cover still in the
                 // air: it would hang over the next page until it landed.
                 if (_flying && _m.Tab != PanelTab.Music) EndFlight();
-                // A page turned by hand in the open panel is a choice the
-                // opening rule leaves alone from then on.
-                if (_m.IsExpanded) _limitsByRule = false;
                 ShowTab(_m.Tab);
                 break;
         }
@@ -828,8 +825,6 @@ public partial class NotchWindow : Window
     {
         if (tab is { } t) _m.Tab = t;
         if (_m.IsExpanded) return;
-        if (tab is null) ChoosePageForOpening();
-        else _limitsByRule = false;
         // Before the peek is put away below, which turns the pill back into the tab.
         _openingFrom = _look;
         _m.SongPeeking = false;
@@ -841,19 +836,6 @@ public partial class NotchWindow : Window
         _linger.Cancel();
         _lingering = false;
         _m.IsExpanded = true;
-    }
-
-    /// The limits page is open because nothing was playing — see `OpeningPage`.
-    private bool _limitsByRule;
-
-    /// Nothing playing, the panel opens on the limits; music back, on the
-    /// music again. Turned before the open, so no page turn shows.
-    private void ChoosePageForOpening()
-    {
-        if (_m.Tab != PanelTab.Usage) _limitsByRule = false;
-        if (OpeningPage.For(_m.Tab, _m.Track is not null, TabInfo.Shown.Contains(PanelTab.Usage), _limitsByRule) is not { } page) return;
-        _m.Tab = page;
-        _limitsByRule = page == PanelTab.Usage;
     }
 
     public void Collapse()

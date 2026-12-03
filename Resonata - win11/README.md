@@ -24,8 +24,9 @@ happens, or for the pointer on the very edge of the screen.
 adds a ring to the tab, which grows longer for it: how much of the limit is
 used, turning while a session works, amber while one waits for you. A session
 that stops to ask, or finishes a long piece of work, slides out a message; a
-click on it goes to the app the session runs in. The panel gets a Limits page,
-and with nothing playing the limits take the song's place.
+click on it goes to the app the session runs in. The panel gets a Limits page;
+the music page keeps saying "Nothing playing" rather than showing the limits,
+and the panel opens where it was left, not on the limits.
 
 The interface is in English by default, with Czech in Settings.
 
@@ -86,7 +87,7 @@ the x64 build running emulated on ARM64 moves over to the native build at its
 next update. The ARM64 Setup's name doesn't start with `Resonata-Setup`, so the
 updater of 1.1.0 and older, which takes the first asset with that name, never
 fetches it. An ARM64 PC takes the x64 Setup from a release that has no ARM64
-one (1.4.0 to 1.4.5 are x64 only). Tag Windows releases `win-v1.2.3` and publish them with
+one (1.4.0 to 1.4.6 are x64 only). Tag Windows releases `win-v1.2.3` and publish them with
 "Set as latest" off (`gh release create --latest=false`): the Mac app reads the
 repository's latest release, so that has to stay the Mac's.
 

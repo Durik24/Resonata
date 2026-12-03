@@ -11,10 +11,10 @@ dalších přehrávačů.
 
 ## Instalace
 
-1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.5)
-   stáhni `Resonata-Setup-1.4.5.exe` a spusť ho. Je pro počítače s procesorem
+1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.6)
+   stáhni `Resonata-Setup-1.4.6.exe` a spusť ho. Je pro počítače s procesorem
    Intel nebo AMD. Na počítači s procesorem ARM (třeba Snapdragon X) běží taky,
-   jen přes emulaci a pomaleji; verze 1.4.5 vlastní Setup pro ARM nemá.
+   jen přes emulaci a pomaleji; verze 1.4.6 vlastní Setup pro ARM nemá.
 2. Když se objeví modré okno SmartScreen, klikni na **Další informace** a pak
    **Přesto spustit**. Instalátor není podepsaný placeným certifikátem.
 3. Windows se zeptá, jestli povolit aplikaci od **neznámého vydavatele**.
@@ -137,9 +137,8 @@ Claude Code and Mistral Vibe**.
   a seznam relací. Relace, které čekají na odpověď, jsou nahoře (nejdéle
   čekající první) a píšou, na co se ptají. Když čekají dvě a víc najednou,
   řekne to jedna zpráva.
-- Když nic nehraje, limity se ukážou na výstupku i na stránce Hudba místo
-  prázdného obalu a panel se otevře rovnou na stránce Limity. Jakmile začne
-  hrát hudba, místo si vezme zpátky.
+- Když nic nehraje, limity se ukážou na malém přehrávači. Velký panel se i tak
+  otevře na stránce Hudba s nápisem „Nic nehraje“.
 - Když limit relace, týdne nebo měsíce Vibe přejde 80 % a pak 90 %, vysune
   se varování, a když se po něm obnoví, zpráva, že je zpět. Vypíná se v
   **Settings → Claude Code and Mistral Vibe → Warn when a limit runs low**.

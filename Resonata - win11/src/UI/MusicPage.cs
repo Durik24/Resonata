@@ -33,8 +33,6 @@ public sealed class MusicPage : Grid, IPage
     private readonly StackPanel _textColumn = new();
     private readonly Rectangle _divider = new() { Fill = Ui.White(0.1), Height = 1, Margin = new Thickness(8, 10, 8, 10) };
     private readonly CalendarColumn _calendar;
-    /// Claude Code's and Vibe's limits, in the song's place while nothing plays.
-    private readonly UsagePage _usage;
     private Grid _column = null!;
     private readonly DispatcherTimer _clock = new();
     private readonly Delay _releaseScrub = new();
@@ -95,10 +93,6 @@ public sealed class MusicPage : Grid, IPage
         var column = _column = BuildColumn();
         SetRow(column, 1);
         Children.Add(column);
-
-        _usage = new UsagePage(model) { Visibility = Visibility.Collapsed };
-        SetRowSpan(_usage, 2);
-        Children.Add(_usage);
 
         SetRow(_divider, 2);
         Children.Add(_divider);
@@ -206,14 +200,8 @@ public sealed class MusicPage : Grid, IPage
             case nameof(PanelModel.Artwork): _cover.SetImage(_m.Artwork); break;
             case nameof(PanelModel.Accent): UpdateAccent(); break;
             case nameof(PanelModel.Lyrics): ApplyLyricsMode(); break;
-            case nameof(PanelModel.Claude):
-            case nameof(PanelModel.Vibe): UpdateLayoutForSettings(); break;
         }
     }
-
-    /// Nothing playing, and Claude Code or Vibe has something to say: the
-    /// limits take the place of the empty cover and "Nothing playing".
-    private bool UsageShown => _m.Track is null && _m.AiHasSomething;
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -247,18 +235,6 @@ public sealed class MusicPage : Grid, IPage
     {
         var calendar = Settings.Current.ShowCalendar;
         _divider.Visibility = _calendar.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
-        var usage = UsageShown;
-        // Both tools' cards sit side by side, so there is room for a few
-        // sessions under them as under one.
-        const int sessions = 3;
-        if (usage != (_usage.Visibility == Visibility.Visible) || _usage.Compact != calendar || _usage.MaxSessions != sessions)
-        {
-            _usage.Compact = calendar;
-            _usage.MaxSessions = sessions;
-            _usage.Visibility = usage ? Visibility.Visible : Visibility.Collapsed;
-            CoverHost.Visibility = _column.Visibility = usage ? Visibility.Collapsed : Visibility.Visible;
-            _usage.PanelVisibilityChanged(_open && usage);
-        }
         var size = calendar ? CoverSizeWithCalendar : CoverSize;
         if (CoverHost.Width != size)
         {
@@ -353,7 +329,6 @@ public sealed class MusicPage : Grid, IPage
         _lyricsList.SetActive(panelOpen && LyricsShown);
         UpdateClock();
         UpdateProgress();
-        _usage.PanelVisibilityChanged(panelOpen && UsageShown);
         if (panelOpen) { _calendar.GoToToday(); _volume.Reread(); }
     }
 

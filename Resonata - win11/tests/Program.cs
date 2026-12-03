@@ -481,10 +481,6 @@ Check(quiet.Update(LimitTool.ClaudeWeek, 85, null) is null, "switched off and on
 Check(NotchActivity.LimitTitle(LimitTool.ClaudeWeek, 90).Contains("90") && new NotchActivity.LimitWarning(LimitTool.Vibe, 91, null).Look.Tint == ActivityLook.Red
     && new NotchActivity.LimitWarning(LimitTool.Vibe, 82, null).Look.Tint == ActivityLook.Amber, "amber at 80, red from 90");
 
-Check(OpeningPage.For(PanelTab.Music, false, true, false) == PanelTab.Usage, "nothing playing, the panel opens on the limits");
-Check(OpeningPage.For(PanelTab.Usage, true, true, true) == PanelTab.Music, "music back, on the music again");
-Check(OpeningPage.For(PanelTab.Usage, true, true, false) is null, "but not when the limits were chosen by hand");
-Check(OpeningPage.For(PanelTab.Notes, false, true, false) is null && OpeningPage.For(PanelTab.Music, false, false, false) is null, "any other page, or no limits page, is left alone");
 
 Check(LyricsRules.ShortTitle("Under Pressure - Remastered 2011") == "Under Pressure" && LyricsRules.ShortTitle("Song (feat. Someone) [From \"Film\"]") == "Song"
     && LyricsRules.ShortTitle("(Intro)") == "(Intro)", "the lyrics' header has the song's short title");
