@@ -248,9 +248,9 @@ public sealed class MusicPage : Grid, IPage
         var calendar = Settings.Current.ShowCalendar;
         _divider.Visibility = _calendar.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
         var usage = UsageShown;
-        // Under the song's place there is the wave: with both tools' cards
-        // there, the sessions are left to the limits' own page.
-        var sessions = _m.Claude is not null && _m.Vibe is not null ? 0 : 3;
+        // Both tools' cards sit side by side, so there is room for a few
+        // sessions under them as under one.
+        const int sessions = 3;
         if (usage != (_usage.Visibility == Visibility.Visible) || _usage.Compact != calendar || _usage.MaxSessions != sessions)
         {
             _usage.Compact = calendar;

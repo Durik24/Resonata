@@ -1,7 +1,7 @@
 # Resonata pro Windows — návod
 
-Přehrávač na pravém okraji obrazovky, kousek pod horním rohem: úzký výstupek
-bez textu, v barvě alba, s malým obalem nahoře a pár pruhy dole. Ukazuje, co zrovna hraje,
+Přehrávač na pravém okraji obrazovky, kousek pod horním rohem: tenký pruh
+v barvě skladby, který se po najetí rozšíří do malého přehrávače. Ukazuje, co zrovna hraje,
 texty písní, poznámky, zástupce aplikací, časovač a polici na soubory.
 Kdo chce, zapne si i limity a stav Claude Code a Mistral Vibe.
 
@@ -11,10 +11,10 @@ dalších přehrávačů.
 
 ## Instalace
 
-1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.4)
-   stáhni `Resonata-Setup-1.4.4.exe` a spusť ho. Je pro počítače s procesorem
+1. Z [vydání na GitHubu](https://github.com/Durik24/Resonata/releases/tag/win-v1.4.5)
+   stáhni `Resonata-Setup-1.4.5.exe` a spusť ho. Je pro počítače s procesorem
    Intel nebo AMD. Na počítači s procesorem ARM (třeba Snapdragon X) běží taky,
-   jen přes emulaci a pomaleji; verze 1.4.4 vlastní Setup pro ARM nemá.
+   jen přes emulaci a pomaleji; verze 1.4.5 vlastní Setup pro ARM nemá.
 2. Když se objeví modré okno SmartScreen, klikni na **Další informace** a pak
    **Přesto spustit**. Instalátor není podepsaný placeným certifikátem.
 3. Windows se zeptá, jestli povolit aplikaci od **neznámého vydavatele**.
@@ -52,7 +52,8 @@ konci nastavení Resonaty. Odinstalátor se zeptá, jestli smazat i poznámky,
 
 | Co udělat | Co se stane |
 |---|---|
-| Najet myší na výstupek na pravém okraji a chvíli počkat | Otevře se velký panel |
+| Najet myší na pruh na pravém okraji | Rozšíří se do malého přehrávače: obal, průběh, název, zpět, pauza, další |
+| Zůstat na malém přehrávači skoro vteřinu | Otevře se velký panel |
 | Kliknout na výstupek | Otevře se velký panel, bez čekání |
 | Kliknout na prázdné místo v horním pruhu panelu | Panel se zavře |
 | **Ctrl + Shift + Mezerník** | Otevře nebo zavře panel odkudkoliv (v nastavení jde přepnout na Alt + Shift + N) |
@@ -67,12 +68,13 @@ konci nastavení Resonaty. Odinstalátor se zeptá, jestli smazat i poznámky,
 V **Settings → Open the panel** jsou dva režimy:
 
 Panel se otevře jako okénko na výšku kousek od okraje a obal alba do něj
-vyletí z výstupku. Stránky jsou pod sebou.
+vyletí z malého přehrávače. Stránky jsou pod sebou.
 
-- **Hover** (výchozí): když na výstupku chvíli zůstaneš, panel se otevře sám.
+- **Hover** (výchozí): najetí ukáže malý přehrávač, a když na něm chvíli
+  zůstaneš, panel se otevře sám.
   Dokud na něm přepínáš skladby, počká.
   Když myší odjedeš, zavře se. Během psaní poznámky zůstane otevřený.
-- **Click**: najetí na výstupek jen ukáže, co hraje. Kliknutí panel otevře,
+- **Click**: najetí jen ukáže malý přehrávač. Kliknutí panel otevře,
   další kliknutí mimo panel nebo na prázdné místo v jeho horním pruhu ho zavře.
 
 **Když se nic neděje**, tedy nic nehraje, neběží časovač a nepracuje žádná

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Resonata"
         Title="Resonata"
-        Width="400" Height="520"
+        Width="420" Height="560"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         AllowDrop="True" UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -15,7 +15,7 @@
              it's still the window's: the pointer that opened the panel is
              resting in it, and its wheel should reach the panel rather than
              whatever is underneath. -->
-        <Rectangle x:Name="GapCatch" Fill="#01000000" Width="14" Height="440" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <Rectangle x:Name="GapCatch" Fill="#01000000" Width="26" Height="480" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
 
         <!-- Its own element so the shadow is redrawn only while the shape moves,
              not with every frame of the wave. -->
@@ -36,56 +36,54 @@
             <Rectangle Fill="Black"/>
             <Rectangle x:Name="Wash"/>
 
-            <!-- Along the panel's bottom edge: the panel is 440 tall in the
-                 middle of the 520 of the window, so it ends 40 from the bottom. -->
-            <local:MusicWave x:Name="Wave" Height="26" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,34,48" Visibility="Collapsed" Opacity="0"/>
-
-            <!-- The tab against the screen's edge, 12 wide and 275 along it,
-                 with no words on it: the album's colour, a wave down it
-                 while something plays, and Claude Code's and Vibe's rings. -->
-            <Grid x:Name="Nub" Width="12" Height="245" HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <!-- Wider and longer than the tab, flare and all: the shape's
-                     clip cuts it to the tab. -->
-                <Rectangle x:Name="NubTint" Grid.RowSpan="4" Width="40" Margin="-20,-30,0,-30" HorizontalAlignment="Right"/>
-                <!-- For each that is switched on: the tab is that much longer. -->
-                <StackPanel x:Name="NubRings" HorizontalAlignment="Center"/>
-                <!-- The song's cover, small, at the top; a few bars at the foot. -->
-                <Grid x:Name="NubCoverSlot" Grid.Row="1" Width="10" Height="10"/>
-                <local:EdgeBars x:Name="NubBars" Grid.Row="3" Width="10" Height="25"/>
+            <!-- Along the panel's bottom edge: the panel is 480 tall in the
+                 middle of the 560 of the window, so it ends 40 from the bottom. -->
+            <local:MusicWave x:Name="Wave" Height="26" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,46,48" Visibility="Collapsed" Opacity="0"/>
+            <!-- At rest, a slim stripe against the screen's edge in the
+                 song's colour, nearly out of sight, with an orange dot at
+                 its top while Claude Code or Vibe is at work. -->
+            <Grid x:Name="Nub" Width="6" Height="130" HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False">
+                <!-- Wider and longer than the stripe, flare and all: the
+                     shape's clip cuts it to the stripe. -->
+                <Rectangle x:Name="NubTint" Width="30" Margin="-20,-30,0,-30" HorizontalAlignment="Right"/>
+                <Ellipse x:Name="NubDot" Width="4" Height="4" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0" Fill="#E8875C" Visibility="Collapsed"/>
             </Grid>
 
-            <!-- The strip the tab grows into, along the edge rather than out
-                 from it, to say what's playing: the cover, the title and the
-                 artist read downwards, the bars. 44 wide, and as long as the
-                 tab: 275 with the flare and a little room at each end. -->
-            <Grid x:Name="Pill" Width="44" Height="247" HorizontalAlignment="Right" VerticalAlignment="Center"
+            <!-- The stripe grows into a little player along the edge, for a
+                 new song or under the pointer: the cover, how far the song
+                 has got, the song and its artist read downwards, back,
+                 play or pause and next, and the Claude Code and Vibe rings
+                 side by side. The same strip says a message, with its
+                 symbol in the cover's place. -->
+            <Grid x:Name="Pill" Width="52" Height="360" HorizontalAlignment="Right" VerticalAlignment="Center"
                   Visibility="Hidden" Opacity="0" IsHitTestVisible="False">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="20"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <StackPanel x:Name="PillRings" Grid.Row="2" HorizontalAlignment="Center"/>
-                <Grid x:Name="CoverSlot" Grid.Row="0" Width="28" Height="28"/>
-                <StackPanel Grid.Row="1" Margin="0,10,0,8" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="CoverSlot" Width="40" Height="40" Margin="0,6,0,0"/>
+                <Grid x:Name="PillProgress" Grid.Row="1" Width="40" Height="3" Margin="0,7,0,0">
+                    <Border CornerRadius="1.5" Background="#33FFFFFF"/>
+                    <Border x:Name="PillProgressFill" CornerRadius="1.5" Background="#E6FFFFFF" HorizontalAlignment="Left" Width="0"/>
+                </Grid>
+                <StackPanel Grid.Row="2" Margin="0,10,0,8" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <StackPanel.LayoutTransform>
                         <RotateTransform Angle="90"/>
                     </StackPanel.LayoutTransform>
-                    <TextBlock x:Name="PillTitle" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="PillTitle" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock x:Name="PillDetail" FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
-                <Grid x:Name="TrailSlot" Grid.Row="3" Width="32"/>
+                <Grid x:Name="TrailSlot" Grid.Row="3" Width="44" Margin="0,0,0,6"/>
+                <StackPanel x:Name="PillControls" Grid.Row="4" HorizontalAlignment="Center"/>
+                <StackPanel x:Name="PillRings" Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,8"/>
             </Grid>
 
-            <!-- In the open panel, which stands 12 off the edge: 20 inside it. -->
-            <Grid x:Name="Expanded" Height="440" Margin="0,0,32,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+            <!-- In the open panel, which stands 24 off the edge: 20 inside it. -->
+            <Grid x:Name="Expanded" Height="480" Margin="0,0,44,0" HorizontalAlignment="Right" VerticalAlignment="Center"
                   Visibility="Hidden" Opacity="0" RenderTransformOrigin="1,0.5">
                 <Grid.RenderTransform>
                     <ScaleTransform x:Name="ExpandedScale"/>

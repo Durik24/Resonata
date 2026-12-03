@@ -31,27 +31,30 @@ public partial class NotchWindow : Window
     /// Where the tab is: this share of the way down the screen.
     private const double AnchorShare = 0.2;
     /// The open panel stands this far off the edge, with every corner round.
-    private const double OpenGap = 12, OpenCorner = 24;
+    private const double OpenGap = 24, OpenCorner = 24;
     /// The tab and the strip: how far they flare out along the edge at their
     /// two ends, and how round their corners away from the edge are.
-    private const double NubFlare = 3, NubCorner = 6, PillFlare = 6, PillCorner = 14;
+    private const double NubFlare = 2, NubCorner = 3, PillFlare = 6, PillCorner = 14;
     /// The column of icons: how far apart they are.
     private const double TabStep = 28;
     /// How long the pointer rests on the tab before it counts; in Hover mode,
     /// how much longer before the panel opens; and how long after leaving
     /// before it stops counting.
-    private const double DwellSeconds = 0.1, HoldSeconds = 0.35, LeaveSeconds = 0.25;
+    /// The hold is long enough to see the little player, and to click it.
+    private const double DwellSeconds = 0.1, HoldSeconds = 0.9, LeaveSeconds = 0.25;
     /// With the tab away: how long it stays once the panel has
     /// finished shrinking into it.
     private const double LingerPauseSeconds = 0.6;
 
     private readonly PanelModel _m;
     private readonly HotKey _hotKey = new();
-    private readonly CoverView _pillCover = new(28), _nubCover = new(10);
-    private readonly AiRing _nubClaude = new(10, 2) { Margin = new Thickness(0, 0, 0, 6) }, _nubVibe = new(10, 2) { Margin = new Thickness(0, 0, 0, 6) };
-    private readonly AiRing _pillClaude = new(26, 3) { Margin = new Thickness(0, 0, 0, 6) }, _pillVibe = new(26, 3) { Margin = new Thickness(0, 0, 0, 6) };
+    private readonly CoverView _pillCover = new(40);
+    /// Side by side at the foot of the little player.
+    private readonly AiRing _pillClaude = new(20, 2.5) { Margin = new Thickness(1, 0, 1, 0) }, _pillVibe = new(20, 2.5) { Margin = new Thickness(1, 0, 1, 0) };
+    /// The little player's buttons: back, play or pause in a white disc, next.
+    private readonly Border _pillPrev, _pillPlay, _pillNext;
+    private readonly TextBlock _pillPlayIcon = Ui.Icon(Glyph.Play, 13, Ui.Solid(Color.FromRgb(20, 20, 20)));
     private readonly TextBlock _pillSymbol = Ui.Icon("", 16, Brushes.White);
-    private readonly MusicBars _bars = new() { Height = 16 };
     private readonly TextBlock _trailSymbol = Ui.Icon("", 14, Brushes.White);
     private readonly TextBlock _timerBadge;
     private readonly DispatcherTimer _pointer = new() { Interval = TimeSpan.FromMilliseconds(50) };
@@ -161,13 +164,17 @@ public partial class NotchWindow : Window
         RenderOptions.SetBitmapScalingMode(_flyingCover, BitmapScalingMode.HighQuality);
         Shape.Children.Add(_flyingCover);
         CoverSlot.Children.Add(_pillCover);
-        NubCoverSlot.Children.Add(_nubCover);
-        NubRings.Children.Add(_nubClaude);
-        NubRings.Children.Add(_nubVibe);
         PillRings.Children.Add(_pillClaude);
         PillRings.Children.Add(_pillVibe);
+        _pillPrev = PillButton(Ui.Icon(Glyph.Previous, 12, Brushes.White), 28);
+        _pillPlay = PillButton(_pillPlayIcon, 32);
+        _pillPlay.Background = Brushes.White;
+        _pillPlay.Margin = new Thickness(0, 4, 0, 4);
+        _pillNext = PillButton(Ui.Icon(Glyph.Next, 12, Brushes.White), 28);
+        PillControls.Children.Add(_pillPrev);
+        PillControls.Children.Add(_pillPlay);
+        PillControls.Children.Add(_pillNext);
         CoverSlot.Children.Add(_pillSymbol);
-        TrailSlot.Children.Add(_bars);
         TrailSlot.Children.Add(_trailSymbol);
         TrailSlot.Children.Add(_timerBadge);
 
@@ -305,7 +312,6 @@ public partial class NotchWindow : Window
                 break;
             case nameof(PanelModel.Artwork):
                 _pillCover.SetImage(_m.Artwork);
-                _nubCover.SetImage(_m.Artwork);
                 break;
             case nameof(PanelModel.Accent):
                 UpdateWash();
@@ -377,7 +383,8 @@ public partial class NotchWindow : Window
             _wash.GradientStops[i].BeginAnimation(GradientStop.ColorProperty,
                 new ColorAnimation(targets[i], TimeSpan.FromSeconds(0.45)) { EasingFunction = Anim.EaseInOut });
         // The tab is all colour: there is nothing else on it to say what plays.
-        Color[] nub = [At(0.6), At(0.3)];
+        // The stripe: the song's colour, faint grey with nothing to colour it.
+        Color[] nub = _m.Accent is null ? [Color.FromArgb(70, 255, 255, 255), Color.FromArgb(40, 255, 255, 255)] : [At(0.95), At(0.6)];
         for (var i = 0; i < nub.Length; i++)
             _nubTint.GradientStops[i].BeginAnimation(GradientStop.ColorProperty,
                 new ColorAnimation(nub[i], TimeSpan.FromSeconds(0.45)) { EasingFunction = Anim.EaseInOut });
@@ -397,24 +404,20 @@ public partial class NotchWindow : Window
 
         PillTitle.Text = look?.Title ?? _m.Track?.Title ?? (ai ? L.T("Limits", "Limity") : "Resonata");
         PillDetail.Text = look?.Detail ?? (_m.Track is { } t ? t.Artist : ai ? aiLine : L.T("Nothing playing", "Nic nehraje"));
-        PillDetail.Foreground = look is not null ? Ui.Solid(look.Tint) : Ui.White(0.55);
+        PillDetail.Foreground = look is not null ? Ui.Solid(look.Tint)
+            : Ui.AccentText(_m.Accent) is { } accent && _m.Track is not null ? Ui.Solid(accent) : Ui.White(0.55);
         PillDetail.FontWeight = look is not null ? FontWeights.SemiBold : FontWeights.Normal;
-
 
         _pillSymbol.Text = look?.Symbol ?? (_m.Track is null && _m.TimerRunning ? Glyph.Timer : "");
         _pillSymbol.Foreground = look is not null ? Ui.Solid(look.Tint) : Ui.Solid(ActivityLook.Orange);
         _pillCover.Visibility = _pillSymbol.Text.Length > 0 ? Visibility.Hidden : Visibility.Visible;
         CoverSlot.Visibility = ai && _pillSymbol.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-
-        var live = _m.Track?.IsPlaying == true || NowForcedLive;
-        _bars.Visibility = look is null && !showTimer ? Visibility.Visible : Visibility.Collapsed;
-        _bars.IsAnimating = live;
-        _bars.Tint = Ui.White(live ? 0.85 : 0.35);
-        // The tab's: a wave down it while a song is there, moving while it plays.
-        var song = _m.Track is not null || NowForcedLive;
-        NubCoverSlot.Visibility = NubBars.Visibility = song ? Visibility.Visible : Visibility.Collapsed;
-        NubBars.IsAnimating = live;
+        // The player's own parts only for a song, not for a message.
+        var player = look is null && _m.Track is not null;
+        PillControls.Visibility = PillProgress.Visibility = player ? Visibility.Visible : Visibility.Collapsed;
+        _pillPlayIcon.Text = _m.Track?.IsPlaying == true ? Glyph.Pause : Glyph.Play;
+        UpdateProgress();
 
         _trailSymbol.Visibility = look is not null ? Visibility.Visible : Visibility.Collapsed;
         _trailSymbol.Text = look?.Trailing ?? "";
@@ -427,26 +430,52 @@ public partial class NotchWindow : Window
             _timerBadge.Foreground = Ui.Solid(timer.Phase == PomodoroPhase.Rest ? ActivityLook.Green : ActivityLook.Orange);
             _timerBadge.Opacity = timer.IsPaused ? 0.5 : 1;
         }
+
+        // The stripe's dot: Claude Code or Vibe at work, amber while one waits.
+        var waiting = _m.Claude?.State == AiState.Waiting || _m.Vibe?.State == AiState.Waiting;
+        NubDot.Visibility = _m.AiActive ? Visibility.Visible : Visibility.Collapsed;
+        NubDot.Fill = Ui.Solid(waiting ? ActivityLook.Amber : ActivityLook.Claude);
     }
 
+    /// How far the song has got, under the little player's cover. Asked
+    /// again with every look at the pointer.
+    private void UpdateProgress()
+    {
+        var fraction = _m.Track is { Duration: > 0 } track
+            ? Math.Clamp(track.Position(DateTime.Now) / track.Duration, 0, 1) : (double?)null;
+        var width = Math.Round((fraction ?? 0) * PillProgress.Width * 2) / 2;
+        if (PillProgressFill.Width != width) PillProgressFill.Width = width;
+    }
 
-    /// A ring for each of Claude Code and Vibe that is switched on, on the
-    /// tab and bigger on the strip, where its number fits too; and the tab
-    /// and the strip as long as that takes.
+    private static Border PillButton(UIElement content, double size) => new()
+    {
+        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Brushes.Transparent,
+        Child = content, HorizontalAlignment = HorizontalAlignment.Center,
+    };
+
+    /// A click on one of the little player's buttons, whose strip takes no
+    /// clicks of its own: the window's click is checked against each.
+    private bool ClickedPillButton(MouseButtonEventArgs e)
+    {
+        if (_look != Look.Pill || PillControls.Visibility != Visibility.Visible || MediaService.Active is not { } media) return false;
+        foreach (var (button, command) in new[] { (_pillPrev, TransportCommand.Previous), (_pillPlay, TransportCommand.PlayPause), (_pillNext, TransportCommand.Next) })
+        {
+            var at = e.GetPosition(button);
+            if (at.X < -3 || at.Y < -3 || at.X > button.ActualWidth + 3 || at.Y > button.ActualHeight + 3) continue;
+            media.Send(command);
+            return true;
+        }
+        return false;
+    }
+
+    /// The little player's rings, side by side with their per cents in them.
     private void UpdateRings()
     {
-        if (_m.Claude is { } claude)
-        {
-            _nubClaude.Show(claude.Fraction, claude.State, ActivityLook.Claude);
-            _pillClaude.Show(claude.Fraction, claude.State, ActivityLook.Claude, number: true);
-        }
-        if (_m.Vibe is { } vibe)
-        {
-            _nubVibe.Show(vibe.Fraction, vibe.State, ActivityLook.Vibe);
-            _pillVibe.Show(vibe.Fraction, vibe.State, ActivityLook.Vibe, number: true);
-        }
-        _nubClaude.Visibility = _pillClaude.Visibility = _m.Claude is null ? Visibility.Collapsed : Visibility.Visible;
-        _nubVibe.Visibility = _pillVibe.Visibility = _m.Vibe is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_m.Claude is { } claude) _pillClaude.Show(claude.Fraction, claude.State, ActivityLook.Claude, number: true);
+        if (_m.Vibe is { } vibe) _pillVibe.Show(vibe.Fraction, vibe.State, ActivityLook.Vibe, number: true);
+        _pillClaude.Visibility = _m.Claude is null ? Visibility.Collapsed : Visibility.Visible;
+        _pillVibe.Visibility = _m.Vibe is null ? Visibility.Collapsed : Visibility.Visible;
+        PillRings.Visibility = _m.Claude is null && _m.Vibe is null ? Visibility.Collapsed : Visibility.Visible;
         // What the flare at each end and a little room take off the shape's length.
         Nub.Height = _m.NubHeight - 30;
         Pill.Height = _m.PillHeight - 28;
@@ -678,7 +707,7 @@ public partial class NotchWindow : Window
         var music = _pages.GetValueOrDefault(PanelTab.Music) as MusicPage;
         // The end that isn't the panel: what it's opening from, or closing to.
         var other = _m.IsExpanded ? _openingFrom : WantedLook;
-        if (music is null || _m.Tab != PanelTab.Music || _m.Track is null || (other == Look.Pill && _pillSymbol.Text.Length > 0))
+        if (music is null || _m.Tab != PanelTab.Music || _m.Track is null || other == Look.Nub || (other == Look.Pill && _pillSymbol.Text.Length > 0))
         {
             EndFlight();
             return;
@@ -692,7 +721,7 @@ public partial class NotchWindow : Window
             var panel = VisualTreeHelper.GetOffset(Expanded);
             var inPanel = music.CoverHost.TransformToAncestor(Expanded).Transform(new Point());
             _flightTo = new Rect(panel.X + inPanel.X, panel.Y + inPanel.Y, music.CoverHost.Width, music.CoverHost.Height);
-            var small = other == Look.Pill ? _pillCover : _nubCover;
+            var small = _pillCover;
             var place = small.TransformToAncestor(Shape).Transform(new Point());
             _flightFrom = new Rect(place.X, place.Y, small.Width, small.Height);
         }
@@ -706,7 +735,7 @@ public partial class NotchWindow : Window
         // Its size once, the panel's: from here on it is only scaled.
         if (_flyingCover.Width != _flightTo.Width) _flyingCover.SetSize(_flightTo.Width);
         _flyingCover.Visibility = Visibility.Visible;
-        _pillCover.Opacity = _nubCover.Opacity = 0;
+        _pillCover.Opacity = 0;
         music.CoverInFlight(true);
         PlaceFlyingCover();
     }
@@ -727,7 +756,7 @@ public partial class NotchWindow : Window
         if (!_flying) return;
         _flying = false;
         _flyingCover.Visibility = Visibility.Collapsed;
-        _pillCover.Opacity = _nubCover.Opacity = 1;
+        _pillCover.Opacity = 1;
         (_pages.GetValueOrDefault(PanelTab.Music) as MusicPage)?.CoverInFlight(false);
     }
 
@@ -888,6 +917,7 @@ public partial class NotchWindow : Window
     {
         if (!Native.GetCursorPos(out var p)) return;
         var now = DateTime.Now;
+        if (_m.Track?.IsPlaying == true && _look == Look.Pill) UpdateProgress();
         WatchFullScreen();
         var inside = _windowShown && Wanted && InsideShape(p);
         WatchIdle(p, now, inside);
@@ -897,9 +927,9 @@ public partial class NotchWindow : Window
         if (inside != _pointerInside)
         {
             _pointerInside = inside;
-            // Hover mode's feedback is the panel opening; in Click mode the
-            // shape swells under the pointer to say it can be clicked.
-            _m.Hovering = inside && !_m.IsExpanded && Settings.Current.OpenMode == OpenMode.Click;
+            // In Click mode the little player is out as soon as the pointer
+            // is there; in Hover mode once it has rested a moment (below).
+            if (Settings.Current.OpenMode == OpenMode.Click || !inside) _m.Hovering = inside && !_m.IsExpanded;
         }
 
         if (_m.IsExpanded)
@@ -948,6 +978,9 @@ public partial class NotchWindow : Window
         if ((now - _dwellStart.Value).TotalSeconds < DwellSeconds) return;
         _dwellStart = null;
         _m.EdgeHeld = true;
+        // Found, the stripe grows into the little player first, in either
+        // mode; in Hover mode the whole panel follows a moment later.
+        _m.Hovering = true;
     }
 
     /// The tab keeps out of a game or a film, and is back when it's over.
@@ -965,6 +998,8 @@ public partial class NotchWindow : Window
         if (!_m.IsExpanded)
         {
             e.Handled = true;
+            // Back, play or pause, next: the little player works without opening the panel.
+            if (ClickedPillButton(e)) return;
             // A message out that is about something elsewhere: the click
             // goes there — the session's app, GitHub's page, the file in
             // its folder.

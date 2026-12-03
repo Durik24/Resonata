@@ -367,8 +367,7 @@ Check(VibeJournal.Interpreter("MZ...\0#!C:\\Users\\me\\AppData\\Roaming\\uv\\too
     "the Python a launcher names");
 Check(VibeJournal.Interpreter("#!python.exe\n") is null && VibeJournal.Interpreter("#!C:\\tools\\node.exe\n") is null && VibeJournal.Interpreter("MZ") is null, "anything that isn't a Python by its full path is refused");
 Check(AiText.TabLine(new ClaudeStatus(AiState.Working, Usage: usage), null).StartsWith("Claude working · 6 %") && AiText.TabLine(null, null) == "", "the tab's line says the state and the limits");
-Check(new PanelModel().NubHeight == PanelModel.NubBaseHeight && new PanelModel { Claude = new ClaudeStatus(), Vibe = new VibeStatus() }.NubHeight == PanelModel.NubBaseHeight + 2 * PanelModel.NubRingStep,
-    "each ring makes the tab longer");
+Check(new PanelModel { Claude = new ClaudeStatus(), Vibe = new VibeStatus() }.PillHeight == PanelModel.PillBaseHeight, "the rings sit side by side: the little player is no longer for them");
 
 
 // What came with the Mac's 1.0.15: sessions waiting, the fade at a timer's

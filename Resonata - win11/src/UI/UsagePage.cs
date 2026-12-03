@@ -59,18 +59,32 @@ public sealed class UsagePage : StackPanel, IPage
             Children.Add(none);
             return;
         }
-        if (_m.Claude is { } claude) Children.Add(ClaudeCard(claude, now));
-        if (_m.Vibe is { } vibe) Children.Add(VibeCard(vibe));
+        if (_m.Claude is { } claude && _m.Vibe is { } vibe)
+        {
+            // Both: side by side, each half as wide.
+            var pair = new Grid();
+            pair.ColumnDefinitions.Add(new ColumnDefinition());
+            pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            pair.ColumnDefinitions.Add(new ColumnDefinition());
+            var left = ClaudeCard(claude, now, narrow: true);
+            var right = VibeCard(vibe, narrow: true);
+            Grid.SetColumn(right, 2);
+            pair.Children.Add(left);
+            pair.Children.Add(right);
+            Children.Add(pair);
+        }
+        else if (_m.Claude is { } onlyClaude) Children.Add(ClaudeCard(onlyClaude, now));
+        else if (_m.Vibe is { } onlyVibe) Children.Add(VibeCard(onlyVibe));
         if (!Compact && MaxSessions > 0) Children.Add(SessionsCard(AiSummary.Rows(_m.Claude, _m.Vibe)));
     }
 
     /// The five-hour window, the ring the tab shows, with the week under it.
-    private Border ClaudeCard(ClaudeStatus status, DateTime now)
+    private Border ClaudeCard(ClaudeStatus status, DateTime now, bool narrow = false)
     {
         var usage = status.Usage;
         var card = new StackPanel();
-        card.Children.Add(Header("C", ActivityLook.Claude, "Claude Code", status.State));
-        card.Children.Add(Reading(status.Fraction, status.State, ActivityLook.Claude, L.T("Session · 5 h", "Relace · 5 h"),
+        card.Children.Add(Header("C", ActivityLook.Claude, narrow ? "Claude" : "Claude Code", narrow ? null : status.State));
+        card.Children.Add(Reading(status.Fraction, status.State, ActivityLook.Claude, L.T("Session · 5 h", "Relace · 5 h"), narrow,
             usage?.SessionPercent, usage?.SessionResets is { } resets ? AiText.Countdown(resets, now) : null));
         if (usage is null)
         {
@@ -81,19 +95,20 @@ public sealed class UsagePage : StackPanel, IPage
                       "Limity se nenačetly: příkaz claude musí být přihlášený.")));
         }
         if (usage?.WeekPercent is { } week)
-            card.Children.Add(Foot(L.T("Week", "Týden") + (usage.WeekResets is { } w ? " · " + AiText.Day(w) : ""), week, ActivityLook.Week));
+            // Narrow, only the name: the day it resets doesn't fit beside the figure.
+            card.Children.Add(Foot(L.T("Week", "Týden") + (!narrow && usage.WeekResets is { } w ? " · " + AiText.Day(w) : ""), week, ActivityLook.Week));
         foreach (var model in usage?.Models ?? [])
-            card.Children.Add(Foot(model.Name + (model.Resets is { } r ? " · " + AiText.Day(r) : ""), model.Percent, ActivityLook.Violet));
+            card.Children.Add(Foot(model.Name + (!narrow && model.Resets is { } r ? " · " + AiText.Day(r) : ""), model.Percent, ActivityLook.Violet));
         return Card(card);
     }
 
     /// Vibe's: the month's allowance, and the plan it comes with.
-    private Border VibeCard(VibeStatus status)
+    private Border VibeCard(VibeStatus status, bool narrow = false)
     {
         var usage = status.Usage;
         var card = new StackPanel();
-        card.Children.Add(Header("M", ActivityLook.Vibe, "Mistral Vibe", status.State));
-        card.Children.Add(Reading(status.Fraction, status.State, ActivityLook.Vibe, L.T("Month", "Měsíc"),
+        card.Children.Add(Header("M", ActivityLook.Vibe, narrow ? "Vibe" : "Mistral Vibe", narrow ? null : status.State));
+        card.Children.Add(Reading(status.Fraction, status.State, ActivityLook.Vibe, L.T("Month", "Měsíc"), narrow,
             usage?.Percent, usage?.Resets is { } resets ? AiText.Date(resets) : null));
         if (usage is null)
             card.Children.Add(Note(L.T("The allowance hasn't been read: Vibe has to be signed in.", "Limit se nenačetl: Vibe musí být přihlášený.")));
@@ -190,8 +205,20 @@ public sealed class UsagePage : StackPanel, IPage
     }
 
     /// The ring with its figures beside it.
-    private static UIElement Reading(double? fraction, AiState state, Color tint, string label, int? percent, string? detail)
+    /// Narrow, half a page wide beside the other tool's: the ring above the figures.
+    private static UIElement Reading(double? fraction, AiState state, Color tint, string label, bool narrow, int? percent, string? detail)
     {
+        if (narrow)
+        {
+            var small = new AiRing(40, 4) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
+            small.Show(fraction, state, tint);
+            var stack = new StackPanel();
+            stack.Children.Add(small);
+            stack.Children.Add(Ui.Label(label, 9, FontWeights.Normal, Quiet));
+            stack.Children.Add(Ui.Label(percent is { } n ? $"{n} %" : "–", 16, FontWeights.Bold, Brushes.White));
+            stack.Children.Add(Ui.Label(detail ?? " ", 9, FontWeights.Normal, Quiet));
+            return stack;
+        }
         var ring = new AiRing(46, 4.5) { Margin = new Thickness(0, 0, 10, 0) };
         ring.Show(fraction, state, tint);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

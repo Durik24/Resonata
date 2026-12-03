@@ -163,22 +163,20 @@ public sealed class PanelModel : Observable
 
     /// The panel stands along the screen's edge, taller than it is wide: the
     /// pages, and beside them the column of icons that turns them.
-    public double ExpandedWidth => 320;
+    public double ExpandedWidth => 350;
     public const double RailWidth = 38;
-    public const double ExpandedHeight = 440;
-    /// The tab on the screen's edge, short and with no words on it; its
-    /// height takes in the flare at each end.
-    public const double NubWidth = 12;
-    public const double NubBaseHeight = 275;
-    /// The strip is long enough to say what's playing.
-    public const double PillBaseHeight = 275;
-    /// Each ring on it makes it this much longer.
-    public const double NubRingStep = 16;
-    public double NubHeight => NubBaseHeight + AiRings * NubRingStep;
+    public const double ExpandedHeight = 480;
+    /// At rest, a slim stripe on the screen's edge in the song's colour;
+    /// its height takes in the flare at each end.
+    public const double NubWidth = 6;
+    public const double NubBaseHeight = 160;
+    /// The little player the stripe grows into.
+    public const double PillBaseHeight = 388;
+    public double NubHeight => NubBaseHeight;
     /// The strip the tab grows into to say what's playing: along the edge,
-    /// not out from it: the tab grown wider and longer.
-    public const double PillWidth = 44;
-    public double PillHeight => PillBaseHeight + AiRings * NubRingStep;
+    /// not out from it.
+    public const double PillWidth = 52;
+    public double PillHeight => PillBaseHeight;
 
     public Action? SwitchScreen { get; set; }
     public Action? Open { get; set; }
