@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         HotKey.shared.action = { [weak self] in self?.controller.toggle(fromKeyboard: true) }
         NotchTap.shared.onTap = { [weak self] in self?.controller.toggle() }
-        // A finger held on for three seconds: a new Terminal window with Claude Code.
+        // A finger held on for a second and a half: a new Terminal window with Claude Code.
         NotchTap.shared.onHold = { [weak self] in
             if self?.model.isExpanded == true { self?.controller.toggle() }
             ClaudeMonitor.openNewSession()

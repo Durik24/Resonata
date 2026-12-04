@@ -1650,13 +1650,13 @@ func dark(_ d: inout TapDetector, _ out: inout [TapDetector.Verdict], from: Doub
 }
 check(tapRun(end: 11.5) { d, out in
     fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 11.5)
-} == [.tap, .hold], "Tap: a finger held three seconds is a hold, once")
-check(tapRun(end: 7.6) { d, out in
-    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 7.6)
-} == [.tap], "Tap: two and a half seconds isn't a hold yet")
+} == [.tap, .hold], "Tap: a finger held a second and a half is a hold, once")
+check(tapRun(end: 6.2) { d, out in
+    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 6.2)
+} == [.tap], "Tap: a second isn't a hold yet")
 check(tapRun(end: 12.5) { d, out in
-    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 7)
-    calm(&d, &out, from: 7, to: 7.5); dark(&d, &out, from: 7.5, to: 12.5)
+    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 6.0)
+    calm(&d, &out, from: 6.0, to: 6.5); dark(&d, &out, from: 6.5, to: 12.5)
 } == [.tap], "Tap: lifting the finger in between starts over")
 check(tapRun(end: 12.5) { d, out in
     // A hand over the camera with no knock: no tap, so no hold either.

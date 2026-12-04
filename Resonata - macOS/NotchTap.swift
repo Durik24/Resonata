@@ -375,7 +375,7 @@ struct TapDetector {
     /// A finger left on the sensor this long after its tap is a hold. Only
     /// a shadow that began with a real tap counts, so a hand resting near
     /// the camera never does.
-    var holdTime = 3.0
+    var holdTime = 1.5
 
     private(set) var baseline: Double?
     private var gravity: (Double, Double, Double)?
