@@ -532,6 +532,33 @@ final class ClaudeMonitor: ObservableObject {
         return true
     }
 
+    /// A new Terminal window running `claude` in `~/Claude` — what a finger
+    /// held on the notch does. Not the home folder: Claude Code never
+    /// remembers trusting that one and asks again every time, while a
+    /// folder of its own is trusted once for good. Terminal's own shell finds `claude`
+    /// along your `PATH`. Asking Terminal by AppleScript needs the same
+    /// Automation consent as bringing a session's tab forward; refused, a
+    /// `.command` file opens the window instead, which needs none.
+    @MainActor
+    static func openNewSession() {
+        let folder = home.appendingPathComponent("Claude", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        AppleScript.queue.async {
+            let done = AppleScript.run("""
+                tell application "Terminal"
+                    activate
+                    do script "cd ~/Claude && claude"
+                end tell
+                """, what: "Opening Claude Code in Terminal") != nil
+            guard !done else { return }
+            let file = scratch.appendingPathComponent("claude.command")
+            try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            try? "#!/bin/zsh -l\ncd ~/Claude\nexec claude\n".write(to: file, atomically: true, encoding: .utf8)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+            DispatchQueue.main.async { NSWorkspace.shared.open(file) }
+        }
+    }
+
     /// Where `claude` is installed, trying the usual places: an app started
     /// from the Finder has no shell `PATH` to look along.
     nonisolated static func locateCLI() -> URL? {

@@ -33,6 +33,8 @@ final class NotchTap: ObservableObject {
     @Published private(set) var state = State.off
 
     var onTap: (() -> Void)?
+    /// The finger stayed on after a tap — see `TapDetector.holdTime`.
+    var onHold: (() -> Void)?
 
     /// `RESONATA_DEBUG_TAP=1` logs every tap and every near miss.
     nonisolated static let debug = ProcessInfo.processInfo.environment["RESONATA_DEBUG_TAP"] == "1"
@@ -276,6 +278,9 @@ final class NotchTap: ObservableObject {
         case .tap:
             if Self.debug { NSLog("tap: TAP (\(detector.debugLine))") }
             onTap?()
+        case .hold:
+            if Self.debug { NSLog("tap: HOLD (\(detector.debugLine))") }
+            onHold?()
         case .rejected(let reason):
             if Self.debug { NSLog("tap: ignored, \(reason) (\(detector.debugLine))") }
         }
@@ -348,7 +353,7 @@ enum TapSensitivity: String, CaseIterable, Identifiable {
 /// moving. The light sensor answers five to ten times a second, depending on
 /// how bright the room is, so one shadow spans several readings.
 struct TapDetector {
-    enum Verdict: Equatable { case none, tap, rejected(String) }
+    enum Verdict: Equatable { case none, tap, hold, rejected(String) }
 
     var sensitivity: TapSensitivity = .standard
     /// How much of the light the finger has to take away.
@@ -367,6 +372,10 @@ struct TapDetector {
     var confirmDelay = 0.0
     /// Two taps closer than this are one.
     var debounce = 0.5
+    /// A finger left on the sensor this long after its tap is a hold. Only
+    /// a shadow that began with a real tap counts, so a hand resting near
+    /// the camera never does.
+    var holdTime = 3.0
 
     private(set) var baseline: Double?
     private var gravity: (Double, Double, Double)?
@@ -376,6 +385,8 @@ struct TapDetector {
     private var shadowUsed = true
     private var lastBump = -Double.infinity
     private var lastTap = -Double.infinity
+    /// When the shadow of the tap just made began; nil when there is none.
+    private var holdFrom: Double?
     private var pendingAt: Double?
     private var lidAngle: Double?
     private var lidCandidate: Double?
@@ -421,6 +432,7 @@ struct TapDetector {
         } else if shadow < shadowDepth * 0.6 {
             if inShadow { episodeEndedAt = time }
             inShadow = false                     // and has gone
+            holdFrom = nil
         }
         if level > base {
             baseline = base + (level - base) * 0.5          // brighter: catch up quickly
@@ -430,9 +442,14 @@ struct TapDetector {
             dimSince = nil
         } else if let since = dimSince {
             // Darker for this long is the room, not a finger: a lamp went off.
-            if time - since > 3 { baseline = level; dimSince = nil; inShadow = false }
+            // Unless a finger tapped and stayed: that's a hold.
+            if time - since > 3, holdFrom == nil { baseline = level; dimSince = nil; inShadow = false }
         } else {
             dimSince = time
+        }
+        if let from = holdFrom, inShadow, time - from >= holdTime {
+            holdFrom = nil
+            return .hold
         }
         return decide(at: time)
     }
@@ -480,6 +497,7 @@ struct TapDetector {
             pendingAt = nil
             if lidMovedAt >= pending - 0.15 { return .rejected("the lid started moving") }
             lastTap = pending
+            if inShadow { holdFrom = shadowStart }
             return .tap
         }
         guard !shadowUsed, pendingAt == nil,

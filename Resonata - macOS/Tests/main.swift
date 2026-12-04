@@ -1643,6 +1643,25 @@ check(tapRun(end: 9.7) { d, out in
     calm(&d, &out, from: 5.0, to: 9.5, room: 40)
     fingertip(&d, &out, at: 9.5); still(&d, &out, from: 9.6, to: 9.7)
 } == [.tap], "Tap: follows the room after a lamp goes off")
+// Holding: the finger stays dark on the sensor, light readings 3 a second.
+func dark(_ d: inout TapDetector, _ out: inout [TapDetector.Verdict], from: Double, to: Double) {
+    var t = from
+    while t < to - 1e-9 { out.append(d.light(2, at: t)); still(&d, &out, from: t, to: t + 0.3); t += 0.33 }
+}
+check(tapRun(end: 11.5) { d, out in
+    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 11.5)
+} == [.tap, .hold], "Tap: a finger held three seconds is a hold, once")
+check(tapRun(end: 7.6) { d, out in
+    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 7.6)
+} == [.tap], "Tap: two and a half seconds isn't a hold yet")
+check(tapRun(end: 12.5) { d, out in
+    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 7)
+    calm(&d, &out, from: 7, to: 7.5); dark(&d, &out, from: 7.5, to: 12.5)
+} == [.tap], "Tap: lifting the finger in between starts over")
+check(tapRun(end: 12.5) { d, out in
+    // A hand over the camera with no knock: no tap, so no hold either.
+    dark(&d, &out, from: 5.0, to: 12.5)
+}.contains(.hold) == false, "Tap: a shadow without a tap is never a hold")
 
 // MARK: - Tap hours
 
