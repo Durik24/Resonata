@@ -49,6 +49,8 @@ enum NotchActivity: Equatable {
     case limitWarning(tool: LimitTool, percent: Int, resets: Date?)
     /// A limit that had warned is back: its window has rolled over.
     case limitReset(tool: LimitTool, percent: Int)
+    /// Sent by a script through a `resonata://` link — see `PostedMessage`.
+    case posted(PostedMessage)
 
     /// The process of the Claude Code or Vibe session this is about, for a
     /// click to go to.
@@ -66,6 +68,7 @@ enum NotchActivity: Equatable {
         switch self {
         case .githubPush(_, _, _, let url), .githubChecksFailed(_, _, let url),
              .githubRelease(_, _, let url): url
+        case .posted(let message): message.url
         default: nil
         }
     }
@@ -83,6 +86,7 @@ enum NotchActivity: Equatable {
         switch self {
         case .fileArrived: .down
         case .githubPush, .githubChecksFailed, .githubRelease: .left
+        case .posted(let message): message.side
         default: .right
         }
     }
@@ -114,6 +118,7 @@ enum NotchActivity: Equatable {
         case .meeting, .timerDone, .pomodoro, .update, .claudeWaiting, .claudeDone,
              .vibeWaiting, .vibeDone, .sessionsWaiting, .fileArrived,
              .githubPush, .githubChecksFailed, .githubRelease, .limitWarning, .limitReset: 6
+        case .posted(let message): message.seconds
         }
     }
 
@@ -124,7 +129,7 @@ enum NotchActivity: Equatable {
         switch self {
         case .lowBattery, .meeting, .timerDone, .pomodoro, .update, .claudeWaiting, .vibeWaiting,
              .sessionsWaiting, .fileArrived, .githubPush, .githubChecksFailed, .githubRelease,
-             .limitWarning, .limitReset: true
+             .limitWarning, .limitReset, .posted: true
         // Finished while the panel was open: you were here, and saw it.
         case .charging, .headphones, .claudeDone, .vibeDone, .focus: false
         }
@@ -222,6 +227,11 @@ enum NotchActivity: Equatable {
             ActivityLook(symbol: "arrow.counterclockwise.circle.fill", tint: ActivityLook.green,
                          title: Self.resetTitle(tool), detail: Self.resetDetail(tool, percent: percent),
                          trailing: "")
+        case .posted(let message):
+            // A dark symbol on a disc of its colour: told apart from
+            // Resonata's own messages at a glance.
+            ActivityLook(symbol: message.symbol, tint: message.color.color, title: message.title,
+                         detail: message.detail, trailing: "", plate: .solid)
         }
     }
 

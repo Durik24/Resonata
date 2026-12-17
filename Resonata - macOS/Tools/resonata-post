@@ -1,0 +1,34 @@
+#!/bin/zsh
+# Puts a message in Resonata's notch from a script.
+#
+#   resonata-post "Build done"
+#   resonata-post "Build failed" "3 tests" --color red --symbol xmark.octagon.fill
+#   resonata-post "Deployed" "v1.2" --url https://example.com --seconds 10 --side left
+#
+#   make && resonata-post "Build OK" --color green || resonata-post "Build failed" --color red
+#
+# Options: --symbol <SF Symbol>  --color <green|red|blue|orange|amber|violet|sky|coral|#RRGGBB>
+#          --url <http(s) link>  --seconds <2–30>  --side <left|right>
+set -e
+if [[ $# -lt 1 || "$1" == "-h" || "$1" == "--help" ]]; then
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+fi
+names=(title) values=("$1"); shift
+if [[ $# -gt 0 && "$1" != --* ]]; then names+=(detail); values+=("$1"); shift; fi
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --symbol|--color|--url|--seconds|--side)
+            [[ $# -ge 2 ]] || { echo "resonata-post: $1 needs a value" >&2; exit 1; }
+            names+=("${1#--}"); values+=("$2"); shift 2 ;;
+        *) echo "resonata-post: unknown option $1" >&2; exit 1 ;;
+    esac
+done
+# Percent-encode with JavaScript's encodeURIComponent, which every Mac has.
+encoded=("${(@f)$(osascript -l JavaScript -e 'function run(a) { return a.map(encodeURIComponent).join("\n") }' -- "${values[@]}")}")
+query=""
+for i in {1..${#names}}; do
+    query+="${query:+&}${names[$i]}=${encoded[$i]}"
+done
+# -g: in the background, so whatever you are in keeps the focus.
+open -g "resonata://show?$query"

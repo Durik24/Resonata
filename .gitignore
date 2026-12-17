@@ -3,3 +3,5 @@ Resonata.app/
 # Per-machine Claude Code permissions.
 .claude/settings.local.json
 .DS_Store
+# Xcode per-user state.
+xcuserdata/

@@ -1538,10 +1538,10 @@ check(!NotchView.pillShowsCover(onMusicPage: true, hasTrack: true, collapsedCont
 
 // MARK: - Notch tap
 
-// A room at light 80, the lid at 100°, the Mac at rest (1 g down). Light comes
+// A room at light 1000, the lid at 100°, the Mac at rest (1 g down). Light comes
 // ten times a second, motion a hundred and the lid ten, as on the sensors.
 func calm(_ d: inout TapDetector, _ out: inout [TapDetector.Verdict], from: Double, to: Double,
-          room: Double = 80, lid: Double? = 100) {
+          room: Double = 1000, lid: Double? = 100) {
     var t = from
     while t < to - 1e-9 {
         if let lid { d.lid(lid, at: t) }
@@ -1560,7 +1560,7 @@ func knock(_ d: inout TapDetector, _ out: inout [TapDetector.Verdict], at t: Dou
     out.append(d.accel(x: 0, y: 0, z: -1, at: t + 0.01))
 }
 /// 5 s of calm, `events`, then 1.5 s of calm after `end`.
-func tapRun(end: Double = 5.5, sensitivity: TapSensitivity = .standard, room: Double = 80,
+func tapRun(end: Double = 5.5, sensitivity: TapSensitivity = .standard, room: Double = 1000,
             confirmDelay: Double = 0,
             _ events: (inout TapDetector, inout [TapDetector.Verdict]) -> Void) -> [TapDetector.Verdict] {
     var d = TapDetector(sensitivity: sensitivity)
@@ -1593,13 +1593,13 @@ check(tapRun { d, out in
     out.append(d.light(3, at: 5.1)); still(&d, &out, from: 5.1, to: 5.2)
 } == [.tap], "Tap: knock then shadow")
 check(tapRun { d, out in
-    for i in 0..<5 { out.append(d.light(30, at: 5.0 + Double(i) * 0.1)) }
+    for i in 0..<5 { out.append(d.light(400, at: 5.0 + Double(i) * 0.1)) }
 } == [], "Tap: a hand over the screen is no tap")
 check(tapRun { d, out in
     knock(&d, &out, at: 5.0, g: 0.05); knock(&d, &out, at: 5.3, g: 0.05)
 } == [], "Tap: a knock on the desk is no tap")
 check(tapRun { d, out in
-    out.append(d.light(2, at: 5.0)); out.append(d.light(80, at: 5.1)); knock(&d, &out, at: 5.5, g: 0.02)
+    out.append(d.light(2, at: 5.0)); out.append(d.light(1000, at: 5.1)); knock(&d, &out, at: 5.5, g: 0.02)
 } == [], "Tap: shadow and knock too far apart")
 check(tapRun(room: 3) { d, out in fingertip(&d, &out, at: 5.0, dark: 0) } == [], "Tap: nothing in a dark room")
 check(tapRun { d, out in fingertip(&d, &out, at: 5.0, g: 0.004) } == [], "Tap: a knock too soft for Standard")
@@ -1640,7 +1640,7 @@ check(tapRun(end: 6.2) { d, out in
 } == [.tap, .tap], "Tap: two taps a second apart")
 check(tapRun(end: 9.7) { d, out in
     // A lamp goes off: half the light for good, then a tap in the dimmer room.
-    calm(&d, &out, from: 5.0, to: 9.5, room: 40)
+    calm(&d, &out, from: 5.0, to: 9.5, room: 500)
     fingertip(&d, &out, at: 9.5); still(&d, &out, from: 9.6, to: 9.7)
 } == [.tap], "Tap: follows the room after a lamp goes off")
 // Holding: the finger stays dark on the sensor, light readings 3 a second.
@@ -1654,6 +1654,16 @@ check(tapRun(end: 11.5) { d, out in
 check(tapRun(end: 6.2) { d, out in
     fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 6.2)
 } == [.tap], "Tap: a second isn't a hold yet")
+check(tapRun(end: 7.2) { d, out in
+    // The finger rests on the sensor a second before it knocks: the hold
+    // counts from the knock, so 1.2 s after it isn't one yet.
+    out.append(d.light(2, at: 5.0)); dark(&d, &out, from: 5.1, to: 6.0)
+    knock(&d, &out, at: 6.0, g: 0.02); dark(&d, &out, from: 6.05, to: 7.2)
+} == [.tap], "Tap: the hold counts from the tap, not from the shadow")
+check(tapRun(end: 8.0) { d, out in
+    out.append(d.light(2, at: 5.0)); dark(&d, &out, from: 5.1, to: 6.0)
+    knock(&d, &out, at: 6.0, g: 0.02); dark(&d, &out, from: 6.05, to: 8.0)
+} == [.tap, .hold], "Tap: …and is one a second and a half after it")
 check(tapRun(end: 12.5) { d, out in
     fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 6.0)
     calm(&d, &out, from: 6.0, to: 6.5); dark(&d, &out, from: 6.5, to: 12.5)
@@ -1662,6 +1672,87 @@ check(tapRun(end: 12.5) { d, out in
     // A hand over the camera with no knock: no tap, so no hold either.
     dark(&d, &out, from: 5.0, to: 12.5)
 }.contains(.hold) == false, "Tap: a shadow without a tap is never a hold")
+do {
+    // The ring: a hold under way says when the finger arrived, and stops
+    // saying it once the finger lifts or the hold has fired.
+    var d = TapDetector(), out: [TapDetector.Verdict] = []
+    calm(&d, &out, from: 0, to: 5)
+    fingertip(&d, &out, at: 5.0); dark(&d, &out, from: 5.1, to: 5.8)
+    check(out.contains(.tap) && (d.holdStart ?? 0) >= 4.9 && (d.holdStart ?? 99) <= 5.1,
+          "Hold ring: a hold under way knows when the finger arrived", "\(d.holdStart.map { "\($0)" } ?? "nil")")
+    calm(&d, &out, from: 5.8, to: 6.3)
+    check(d.holdStart == nil, "Hold ring: lifting the finger ends it")
+    var e = TapDetector(), out2: [TapDetector.Verdict] = []
+    calm(&e, &out2, from: 0, to: 5)
+    fingertip(&e, &out2, at: 5.0); dark(&e, &out2, from: 5.1, to: 7.0)
+    check(out2.contains(.hold) && e.holdStart == nil, "Hold ring: gone once the hold fires")
+    let t0 = Date(timeIntervalSince1970: 1000)
+    check(HoldRing.progress(start: t0, duration: 1.5, now: t0) == 0
+            && abs(HoldRing.progress(start: t0, duration: 1.5, now: t0.addingTimeInterval(0.75)) - 0.5) < 1e-9
+            && HoldRing.progress(start: t0, duration: 1.5, now: t0.addingTimeInterval(9)) == 1,
+          "Hold ring: fills from empty to full over the hold")
+    check(HoldRing.delay < 1.5, "Hold ring: shows well before the hold fires")
+}
+
+// The gyroscope at 400 readings a second: still, or a twist of `x, y` °/s
+// for 30 ms at `t` (−x is the screen pushed back).
+func spinStill(_ d: inout TapDetector, _ out: inout [TapDetector.Verdict], from: Double, to: Double) {
+    var t = from
+    while t < to - 1e-9 { out.append(d.gyro(x: 0, y: 0, z: 0, at: t)); t += 0.0025 }
+}
+func twist(_ d: inout TapDetector, _ out: inout [TapDetector.Verdict], at t: Double,
+           x: Double = -3.5, y: Double = 0.2, downKnock: Double? = nil) {
+    var u = t
+    while u < t + 0.03 - 1e-9 { out.append(d.gyro(x: x, y: y, z: 0, at: u)); u += 0.0025 }
+    if let g = downKnock { knock(&d, &out, at: t + 0.01, g: g) }
+}
+/// 5 s of calm in `room` with the gyroscope on, `events`, then calm to `end` + 1 s.
+func gyroRun(room: Double, end: Double = 6, _ events: (inout TapDetector, inout [TapDetector.Verdict]) -> Void)
+    -> [TapDetector.Verdict] {
+    var d = TapDetector(); var out: [TapDetector.Verdict] = []
+    calm(&d, &out, from: 0, to: 5, room: room)
+    spinStill(&d, &out, from: 4.0, to: 5.0)
+    events(&d, &out)
+    calm(&d, &out, from: end, to: end + 1, room: room)
+    spinStill(&d, &out, from: end, to: end + 1)
+    return out.filter { $0 != .none }
+}
+check(gyroRun(room: 1000) { d, out in
+    out.append(d.light(50, at: 5.0)); twist(&d, &out, at: 5.02); spinStill(&d, &out, from: 5.05, to: 5.4)
+    out.append(d.light(50, at: 5.1)); calm(&d, &out, from: 5.4, to: 6, room: 1000)
+} == [.tap], "Gyro: shadow and the screen's twist, no knock needed")
+check(gyroRun(room: 200) { d, out in
+    out.append(d.light(20, at: 5.0)); knock(&d, &out, at: 5.05, g: 0.02)
+    calm(&d, &out, from: 5.1, to: 6, room: 200)
+} == [], "Gyro: in a dim room a shadow and a knock are not enough")
+check(gyroRun(room: 200) { d, out in
+    out.append(d.light(20, at: 5.0)); twist(&d, &out, at: 5.02); spinStill(&d, &out, from: 5.05, to: 5.4)
+    calm(&d, &out, from: 5.4, to: 6, room: 200)
+} == [.tap], "Gyro: in a dim room the shadow and the twist are")
+check(gyroRun(room: 200) { d, out in
+    out.append(d.light(20, at: 5.0)); twist(&d, &out, at: 5.02, x: 3.5); spinStill(&d, &out, from: 5.05, to: 5.4)
+    calm(&d, &out, from: 5.4, to: 6, room: 200)
+} == [], "Gyro: a twist the other way isn't the screen's")
+check(gyroRun(room: 3) { d, out in
+    twist(&d, &out, at: 5.0); spinStill(&d, &out, from: 5.03, to: 6)
+} == [], "Gyro: in the dark one tap does nothing")
+check(gyroRun(room: 3) { d, out in
+    twist(&d, &out, at: 5.0); spinStill(&d, &out, from: 5.03, to: 5.35)
+    twist(&d, &out, at: 5.35); spinStill(&d, &out, from: 5.38, to: 6)
+} == [.tap], "Gyro: in the dark a double tap opens")
+check(gyroRun(room: 3, end: 6.5) { d, out in
+    twist(&d, &out, at: 5.0); spinStill(&d, &out, from: 5.03, to: 6.0)
+    twist(&d, &out, at: 6.0); spinStill(&d, &out, from: 6.03, to: 6.5)
+} == [], "Gyro: two taps a second apart are not a double tap")
+check(gyroRun(room: 3) { d, out in
+    twist(&d, &out, at: 5.0, downKnock: 0.2); spinStill(&d, &out, from: 5.03, to: 5.35)
+    twist(&d, &out, at: 5.35, downKnock: 0.2); spinStill(&d, &out, from: 5.38, to: 6)
+} == [], "Gyro: knocking the desk twice is no double tap")
+check(gyroRun(room: 3) { d, out in
+    d.lastInput = 5.4
+    twist(&d, &out, at: 5.0); spinStill(&d, &out, from: 5.03, to: 5.35)
+    twist(&d, &out, at: 5.35); spinStill(&d, &out, from: 5.38, to: 6)
+} == [.rejected("typing or clicking")], "Gyro: not while typing")
 
 // MARK: - Tap hours
 
@@ -1713,6 +1804,41 @@ print("…  LRC with emoji before the stamp")
 MainActor.assumeIsolated {
     let odd = LyricsStore.parse("🎵🎵🎵🎵[00:01.00] hi\n[00:02.00] b\n[00:03.00] c\n[00:04.00] d")
     check(odd?.first?.text == "hi", "LRC: emoji before a stamp", "\(odd?.first?.text ?? "nil")")
+}
+
+// MARK: - Messages from scripts
+
+do {
+    let known: (String) -> Bool = { $0 != "no.such.symbol" }
+    func post(_ text: String) -> PostedMessage? { PostedMessage.parse(URL(string: text)!, knowsSymbol: known) }
+    let full = post("resonata://show?title=Build%20done&detail=Resonata%201.0.20&symbol=hammer.fill&color=green&url=https://example.com/run/1&seconds=10&side=left")
+    check(full == PostedMessage(title: "Build done", detail: "Resonata 1.0.20", symbol: "hammer.fill", color: .green,
+                                url: URL(string: "https://example.com/run/1"), seconds: 10, side: .left),
+          "Post: every field", "\(String(describing: full))")
+    let plain = post("resonata://show?title=Hi")
+    check(plain?.symbol == PostedMessage.defaultSymbol && plain?.color == .blue && plain?.seconds == 6
+            && plain?.side == .right && plain?.url == nil, "Post: defaults")
+    check(post("resonata:show?title=Hi")?.title == "Hi", "Post: resonata:show without slashes")
+    check(post("resonata://show?detail=x") == nil, "Post: no title, no message")
+    check(post("resonata://show?title=%20%20") == nil, "Post: a blank title is no title")
+    check(post("resonata://delete?title=x") == nil, "Post: only the show command")
+    check(post("https://show?title=x") == nil, "Post: only resonata links")
+    check(post("resonata://show?title=x&url=file:///etc/passwd")?.url == nil, "Post: no file links")
+    check(post("resonata://show?title=x&url=javascript:alert(1)")?.url == nil, "Post: no script links")
+    check(post("resonata://show?title=x&symbol=no.such.symbol")?.symbol == PostedMessage.defaultSymbol,
+          "Post: an unknown symbol becomes the bell")
+    check(post("resonata://show?title=x&seconds=999")?.seconds == 30
+            && post("resonata://show?title=x&seconds=0")?.seconds == 2
+            && post("resonata://show?title=x&seconds=nan")?.seconds == 6, "Post: seconds kept to 2–30")
+    check(post("resonata://show?title=x&color=%23FF8000")?.color == .custom(red: 1, green: 128.0 / 255, blue: 0)
+            && post("resonata://show?title=x&color=purple")?.color == .violet
+            && post("resonata://show?title=x&color=nonsense")?.color == .blue, "Post: colours by name or hex")
+    check(post("resonata://show?title=a%0Ab")?.title == "a b", "Post: one line only")
+    let long = post("resonata://show?title=" + String(repeating: "a", count: 200))
+    check(long?.title.count == PostedMessage.titleLimit && long?.title.hasSuffix("…") == true, "Post: a long title is cut")
+    check(NotchActivity.posted(plain!).link == nil && NotchActivity.posted(full!).link == full?.url
+            && NotchActivity.posted(full!).side == .left && NotchActivity.posted(full!).duration == 10,
+          "Post: as a message in the notch")
 }
 
 print("\n\(passed) passed, \(failures.count) failed")

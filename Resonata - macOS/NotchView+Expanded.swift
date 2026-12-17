@@ -34,6 +34,15 @@ extension NotchView {
             }
         }
         .animation(.easeOut(duration: 0.12), value: claudeHover)
+        // A finger held on the notch: how long until Claude Code opens.
+        .overlay(alignment: .top) {
+            if let start = model.holdHint {
+                HoldHint(start: start, duration: NotchTap.shared.holdTime)
+                    .padding(.top, notchSize.height + 4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: model.holdHint)
         // Laid out at the final width from frame one — see `clipShape` above.
         .frame(width: model.expandedWidth - 40, alignment: .leading)
     }

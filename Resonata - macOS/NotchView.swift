@@ -667,7 +667,12 @@ struct NotchView: View {
         let left = rowSide == .left
         let shown = left ? nil : rowActivity
         return ZStack {
-            if let vibe = shown?.waitingRing {
+            if let start = model.holdHint {
+                // A finger held on the notch: how long until Claude Code opens.
+                HoldRing(start: start, duration: NotchTap.shared.holdTime, lineWidth: 2.2)
+                    .frame(width: collapsedSlot - 6, height: collapsedSlot - 6)
+                    .transition(.opacity)
+            } else if let vibe = shown?.waitingRing {
                 // Its ring, amber and pulsing, with the limit in it.
                 pillRing(fraction: vibe ? model.vibe?.fraction : model.claude?.fraction, state: .waiting,
                          tint: vibe ? ClaudeRingView.vibe : ClaudeRingView.tint)
@@ -704,6 +709,7 @@ struct NotchView: View {
         // the slot changes for one, and the slot's place in the row does.
         .animation(left ? nil : fade, value: model.activity)
         .animation(fade, value: model.musicLive)
+        .animation(fade, value: model.holdHint)
     }
 
     /// A ring is what stands in the bars' place right now — the same

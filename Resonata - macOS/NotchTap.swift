@@ -5,19 +5,24 @@ import IOKit.hid
 
 /// A tap on the screen frame just left of the camera opens and closes the panel.
 ///
-/// MacBook screens don't feel touch, so this reads two sensors that sit there
+/// MacBook screens don't feel touch, so this reads sensors that sit there
 /// anyway: the ambient light sensor beside the camera goes dark under the
-/// finger, and the accelerometer feels the small knock. Only both together,
-/// within a fifth of a second, count — a hand passing over the screen darkens
-/// the sensor without a knock, and typing or a tap on the desk knocks without
-/// darkening it. The lid angle guards the rest: while the lid is moving, and
-/// for three seconds after, nothing counts, since tilting the screen does both.
+/// finger, the accelerometer feels the small knock, and the gyroscope feels
+/// the screen pushed back — a rock about the hinge that only a finger on the
+/// screen gives, always the same way; the desk and the palm rest rock it
+/// either way, with a hard knock down.
 ///
-/// It needs some light in the room: with the sensor already near zero there
-/// is no shadow to see, so in the dark the tap simply does nothing. In a dim
-/// evening room it is worse than nothing: a hand passing over the screen
-/// takes away most of what little light there is, and the panel opens on its
-/// own. So by default it rests at night, 19:00 to 6:00 — see `TapHours`.
+/// - In a lit room a shadow and a knock (or that twist) within a fifth of a
+///   second count — a hand passing over the screen darkens the sensor without
+///   a knock, and typing or a tap on the desk knocks without darkening it.
+/// - In a dim room a hand takes most of what little light there is, so the
+///   shadow needs the twist; any knock won't do.
+/// - In the dark there is no shadow: two twists in a row are a tap.
+///
+/// Keys, clicks and scrolls just before don't count, and the lid angle
+/// guards the rest: while the lid is moving, and for two seconds after,
+/// nothing counts, since tilting the screen does it all. The hours in
+/// `TapHours` can still rest it at night.
 ///
 /// The sensors are read through IOKit's HID interface, the way macOS's own
 /// sensor drivers publish them. That isn't a documented API for apps: a
@@ -28,13 +33,22 @@ final class NotchTap: ObservableObject {
     static let shared = NotchTap()
 
     /// `resting`: outside the hours it listens, until they come round again.
-    enum State { case off, tooDark, ready, resting }
+    /// `dark`: no shadow to see, so a double tap instead.
+    enum State { case off, dark, ready, resting }
     /// Whether a tap would work right now — for the line in Settings.
     @Published private(set) var state = State.off
 
     var onTap: (() -> Void)?
     /// The finger stayed on after a tap — see `TapDetector.holdTime`.
     var onHold: (() -> Void)?
+    /// A hold has begun — when the finger arrived — or ended, nil, whether
+    /// it got to `holdTime` or the finger lifted first. For the ring that
+    /// shows how long is left.
+    var onHoldChange: ((Date?) -> Void)?
+    /// How long a hold takes.
+    var holdTime: Double { detector.holdTime }
+    /// The hold last reported, in the detector's clock.
+    private var reportedHold: Double?
 
     /// `RESONATA_DEBUG_TAP=1` logs every tap and every near miss.
     nonisolated static let debug = ProcessInfo.processInfo.environment["RESONATA_DEBUG_TAP"] == "1"
@@ -130,6 +144,7 @@ final class NotchTap: ObservableObject {
         IOHIDManagerSetDeviceMatchingMultiple(manager, [
             [kIOHIDPrimaryUsagePageKey: 0xFF00, kIOHIDPrimaryUsageKey: 3, kIOHIDTransportKey: "SPU"],  // accel
             [kIOHIDPrimaryUsagePageKey: 0xFF00, kIOHIDPrimaryUsageKey: 4, kIOHIDTransportKey: "SPU"],  // light
+            [kIOHIDPrimaryUsagePageKey: 0xFF00, kIOHIDPrimaryUsageKey: 9, kIOHIDTransportKey: "SPU"],  // gyro
             [kIOHIDPrimaryUsagePageKey: 0x20, kIOHIDPrimaryUsageKey: 0x8A],                           // lid
         ] as CFArray)
         IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -160,7 +175,7 @@ final class NotchTap: ObservableObject {
             let status = Timer(timeInterval: 5, repeats: true) { _ in
                 MainActor.assumeIsolated {
                     let tap = NotchTap.shared
-                    NSLog("tap: status — \(tap.detector.statusLine), reports: light \(tap.counts[4, default: 0]), motion \(tap.counts[3, default: 0])")
+                    NSLog("tap: status — \(tap.detector.statusLine), reports: light \(tap.counts[4, default: 0]), motion \(tap.counts[3, default: 0]), gyro \(tap.counts[9, default: 0])")
                     tap.counts = [:]
                 }
             }
@@ -171,6 +186,7 @@ final class NotchTap: ObservableObject {
 
     private func stop() {
         running = false
+        reportHold(nil, at: CACurrentMediaTime())
         state = .off
         lidTimer?.invalidate(); lidTimer = nil
         statusTimer?.invalidate(); statusTimer = nil
@@ -193,10 +209,14 @@ final class NotchTap: ObservableObject {
     /// the shadow. Its own rate is put back when the tap stops.
     private func wakeSensors() {
         forEachSensorDriver { service, name in
-            if name == "accel" {
+            if name == "accel" || name == "gyro" {
+                // The knock is tuned at a hundred readings a second (faster,
+                // the accelerometer's own noise reaches 0.03 g). A twist is
+                // over in a few hundredths: the gyroscope reads four hundred.
                 IORegistryEntrySetCFProperty(service, "SensorPropertyReportingState" as CFString, 1 as NSNumber)
                 IORegistryEntrySetCFProperty(service, "SensorPropertyPowerState" as CFString, 1 as NSNumber)
-                IORegistryEntrySetCFProperty(service, "ReportInterval" as CFString, 10_000 as NSNumber)
+                IORegistryEntrySetCFProperty(service, "ReportInterval" as CFString,
+                                             (name == "gyro" ? 2_500 : 10_000) as NSNumber)
             } else if name == "als" {
                 let current = IORegistryEntryCreateCFProperty(service, "ReportInterval" as CFString,
                                                               kCFAllocatorDefault, 0)?.takeRetainedValue() as? Int
@@ -243,8 +263,13 @@ final class NotchTap: ObservableObject {
             switch usage {
             case 3 where length >= 18:
                 // Three axes in 1/65536 g.
+                tap.noteInput(at: now)
                 tap.handle(tap.detector.accel(x: int32(6) / 65536, y: int32(10) / 65536,
                                               z: int32(14) / 65536, at: now), at: now)
+            case 9 where length >= 18:
+                // Three axes in 1/65536 °/s, laid out like the accelerometer's.
+                tap.handle(tap.detector.gyro(x: int32(6) / 65536, y: int32(10) / 65536,
+                                             z: int32(14) / 65536, at: now), at: now)
             case 4 where length >= 36:
                 // Four colour channels; their sum is how much light there is.
                 tap.handle(tap.detector.light(int32(20) + int32(24) + int32(28) + int32(32), at: now), at: now)
@@ -254,11 +279,20 @@ final class NotchTap: ObservableObject {
         }
     }
 
+    /// When a key, click or scroll last came, for the detector, which
+    /// ignores taps while the hands are busy. Mouse movement doesn't count:
+    /// one hand can steer while the other taps.
+    private func noteInput(at now: Double) {
+        let kinds: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        let ago = kinds.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? .infinity
+        detector.lastInput = now - ago
+    }
+
     /// Too dark below 15, light enough again from 25, so a room right at
     /// the edge doesn't flicker between the two.
     private func updateState() {
         guard let base = detector.baseline else { return }
-        let next: State = base < 15 ? .tooDark : base >= 25 ? .ready : (state == .off ? .tooDark : state)
+        let next: State = base < 15 ? .dark : base >= 25 ? .ready : (state == .off ? .dark : state)
         if next != state { state = next }
     }
 
@@ -284,6 +318,14 @@ final class NotchTap: ObservableObject {
         case .rejected(let reason):
             if Self.debug { NSLog("tap: ignored, \(reason) (\(detector.debugLine))") }
         }
+        reportHold(detector.holdStart, at: time)
+    }
+
+    private func reportHold(_ start: Double?, at time: Double) {
+        guard start != reportedHold else { return }
+        reportedHold = start
+        if Self.debug { NSLog("tap: hold \(start == nil ? "ended" : "began \(String(format: "%.2f", time - start!)) s ago")") }
+        onHoldChange?(start.map { Date().addingTimeInterval($0 - time) })
     }
 }
 
@@ -328,6 +370,17 @@ enum TapSensitivity: String, CaseIterable, Identifiable {
         case .gentle: L.t("Gentle", "Jemné")
         case .standard: L.t("Standard", "Běžné")
         case .firm: L.t("Firm", "Pevné")
+        }
+    }
+
+    /// The smallest twist of the gyroscope, in °/s, that counts as a finger
+    /// pushing the screen back. At rest it wanders up to 0.7 °/s; taps
+    /// beside the camera measured 2.4–5.5 °/s (MacBook Air M4).
+    var twist: Double {
+        switch self {
+        case .gentle: 1.2
+        case .standard: 1.8
+        case .firm: 2.8
         }
     }
 
@@ -376,6 +429,22 @@ struct TapDetector {
     /// a shadow that began with a real tap counts, so a hand resting near
     /// the camera never does.
     var holdTime = 1.5
+    /// Below this the room is dim: a hand passing over the screen takes most
+    /// of the light, so a shadow then needs the gyroscope's screen twist, not
+    /// just any knock.
+    var dimLight = 400.0
+    /// A down knock this hard, in g, is the desk or the palm rest, not the
+    /// screen: those measured 0.08–0.56 g down, a finger on the screen at
+    /// most 0.03 g, and up.
+    var deskKnock = 0.04
+    /// In the dark: two screen twists this far apart, in seconds, are a tap.
+    var doubleTapGap = 0.15...0.7
+    /// Keys, clicks or scrolls this recent, in seconds, mean the hands are
+    /// busy elsewhere: nothing counts.
+    var inputQuiet = 0.3
+    /// When a key, click or scroll last came, in the detector's clock. Set
+    /// from outside, since reading it needs the window server.
+    var lastInput = -Double.infinity
 
     private(set) var baseline: Double?
     private var gravity: (Double, Double, Double)?
@@ -387,6 +456,8 @@ struct TapDetector {
     private var lastTap = -Double.infinity
     /// When the shadow of the tap just made began; nil when there is none.
     private var holdFrom: Double?
+    /// When the finger of a hold under way arrived; nil when none is.
+    var holdStart: Double? { holdFrom }
     private var pendingAt: Double?
     private var lidAngle: Double?
     private var lidCandidate: Double?
@@ -394,6 +465,19 @@ struct TapDetector {
     private var lidMovedAt = -Double.infinity
     private var lastLight = 0.0, lastJolt = 0.0
     private var dimSince: Double?
+    // The gyroscope: its slow drift, the twist under way and what came of it.
+    private var spin: (Double, Double, Double)?
+    private var twistStart: Double?
+    private var twistPeak = (0.0, 0.0, 0.0)
+    private var twistEnd = -Double.infinity
+    /// A screen twist waiting to see whether the desk knocked with it.
+    private var pendingTwist: Double?
+    private var lastDownKnock = -Double.infinity
+    /// When the finger last pushed the screen back, as the gyroscope saw it.
+    private var lastScreenTwist = -Double.infinity
+    private var previousScreenTwist = -Double.infinity
+    private var lastTwistPeak = 0.0
+    private var doubleTapUsed = true
     // For the debug log: each shadow that didn't become a tap, how dark it
     // got and the biggest knock around it.
     private var recentJolts: [(Double, Double)] = []
@@ -413,7 +497,7 @@ struct TapDetector {
     }
 
     var debugLine: String {
-        String(format: "light %.0f of %.0f, knock %.4f g", lastLight, baseline ?? -1, lastJolt)
+        String(format: "light %.0f of %.0f, knock %.4f g, twist %.2f °/s", lastLight, baseline ?? -1, lastJolt, lastTwistPeak)
     }
 
     mutating func light(_ level: Double, at time: Double) -> Verdict {
@@ -463,6 +547,8 @@ struct TapDetector {
         let jolt = (dx * dx + dy * dy + dz * dz).squareRoot()
         lastJolt = jolt
         if jolt >= sensitivity.bump { lastBump = time }
+        if dz <= -deskKnock { lastDownKnock = time }
+        settleTwist(at: time)
         recentJolts.append((time, jolt))
         if recentJolts.count > 150 { recentJolts.removeFirst(recentJolts.count - 150) }
         if let ended = episodeEndedAt, time - ended > window {
@@ -476,6 +562,53 @@ struct TapDetector {
             }
         }
         return decide(at: time)
+    }
+
+    /// The gyroscope, in °/s. A finger beside the camera pushes the screen
+    /// back: the Mac rocks about the hinge, always the same way (−x), with
+    /// little turn about the other axes. A tap on the desk or the palm rest
+    /// rocks it too, but either way and with a hard knock down, which
+    /// `settleTwist` looks for.
+    mutating func gyro(x: Double, y: Double, z: Double, at time: Double) -> Verdict {
+        guard let s = spin else { spin = (x, y, z); return .none }
+        let k = 0.01
+        let next = (s.0 + (x - s.0) * k, s.1 + (y - s.1) * k, s.2 + (z - s.2) * k)
+        spin = next
+        let d = (x - next.0, y - next.1, z - next.2)
+        let size = (d.0 * d.0 + d.1 * d.1 + d.2 * d.2).squareRoot()
+        if let start = twistStart {
+            let peak = twistPeak
+            if size > (peak.0 * peak.0 + peak.1 * peak.1 + peak.2 * peak.2).squareRoot() { twistPeak = d }
+            if time - start >= 0.06 {                // the twist is over: whose was it?
+                twistStart = nil
+                twistEnd = time
+                let p = twistPeak, across = abs(p.0)
+                lastTwistPeak = (p.0 * p.0 + p.1 * p.1 + p.2 * p.2).squareRoot()
+                if p.0 < 0, abs(p.1) <= across * 0.5, abs(p.2) <= across * 0.5 {
+                    pendingTwist = start
+                } else {
+                    misses.append(String(format: "a twist, not the screen's: %+.2f %+.2f %+.2f °/s", p.0, p.1, p.2))
+                }
+            }
+        } else if size >= sensitivity.twist, time - twistEnd > 0.15 {
+            twistStart = time
+            twistPeak = d
+        }
+        settleTwist(at: time)
+        return decide(at: time)
+    }
+
+    /// A screen twist counts once it is clear the desk didn't knock with it.
+    private mutating func settleTwist(at time: Double) {
+        guard let twist = pendingTwist, time - twist >= 0.12 else { return }
+        pendingTwist = nil
+        if abs(lastDownKnock - twist) <= 0.15 {
+            misses.append("a twist with a knock down: the desk or the palm rest")
+            return
+        }
+        previousScreenTwist = lastScreenTwist
+        lastScreenTwist = twist
+        doubleTapUsed = false
     }
 
     mutating func lid(_ angle: Double, at time: Double) {
@@ -497,16 +630,41 @@ struct TapDetector {
             pendingAt = nil
             if lidMovedAt >= pending - 0.15 { return .rejected("the lid started moving") }
             lastTap = pending
-            if inShadow { holdFrom = shadowStart }
+            // The hold counts from the tap, not from the shadow: a finger
+            // can rest on the sensor a second before it knocks, and then
+            // the hold went off a moment after the tap, before its ring
+            // could be seen.
+            if inShadow { holdFrom = pending }
             return .tap
         }
-        guard !shadowUsed, pendingAt == nil,
-              lastBump >= shadowStart - window, lastBump <= shadowEnd + window else { return .none }
+        guard pendingAt == nil else { return .none }
+        // In the dark there is no shadow: two screen twists in a row instead,
+        // so a single bump never opens the panel unseen.
+        if isDark, !doubleTapUsed, doubleTapGap.contains(lastScreenTwist - previousScreenTwist) {
+            doubleTapUsed = true
+            if let reason = rejection(at: time) { return .rejected(reason) }
+            pendingAt = time
+            return .none
+        }
+        func near(_ t: Double) -> Bool { t >= shadowStart - window && t <= shadowEnd + window }
+        // In a dim room a hand over the screen darkens it like a finger, and
+        // typing knocks: only the screen's own twist will do then.
+        let dim = (baseline ?? 0) < dimLight
+        guard !shadowUsed, near(lastScreenTwist) || (!dim && near(lastBump)) else { return .none }
         shadowUsed = true
-        if time - lidMovedAt < lidSettle { return .rejected("the lid moved") }
-        if let angle = lidAngle, angle < 30 { return .rejected("the lid is nearly closed") }
-        if time - lastTap < debounce { return .rejected("too soon after the last tap") }
+        if let reason = rejection(at: time) { return .rejected(reason) }
         pendingAt = time
         return .none
+    }
+
+    /// Too dark for a shadow; nil light means no light sensor at all.
+    var isDark: Bool { (baseline ?? 0) < minimumLight }
+
+    private func rejection(at time: Double) -> String? {
+        if time - lidMovedAt < lidSettle { return "the lid moved" }
+        if let angle = lidAngle, angle < 30 { return "the lid is nearly closed" }
+        if time - lastTap < debounce { return "too soon after the last tap" }
+        if time - lastInput < inputQuiet { return "typing or clicking" }
+        return nil
     }
 }

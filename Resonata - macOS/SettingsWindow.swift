@@ -57,6 +57,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.gitHubRepos) private var gitHubRepos = ""
     @AppStorage(Preferences.Key.showClipboard) private var showClipboard = false
     @AppStorage(Preferences.Key.showLimitWarnings) private var showLimitWarnings = true
+    @AppStorage(Preferences.Key.allowPosts) private var allowPosts = true
     @AppStorage(Preferences.Key.notchTap) private var notchTap = false
     @AppStorage(Preferences.Key.tapSensitivity) private var tapSensitivity = TapSensitivity.gentle.rawValue
     @AppStorage(Preferences.Key.tapByDay) private var tapByDay = true
@@ -132,7 +133,7 @@ struct SettingsView: View {
                     LabeledContent(L.t("Right now", "Právě teď")) {
                         switch tap.state {
                         case .ready: Text(L.t("Ready", "Připraveno")).foregroundStyle(.green)
-                        case .tooDark: Text(L.t("Too dark to tap", "Na ťuknutí je moc tma")).foregroundStyle(.orange)
+                        case .dark: Text(L.t("Dark — tap twice", "Tma — ťukni dvakrát")).foregroundStyle(.orange)
                         case .resting:
                             Text(L.t("Off until \(Self.clock(tapFrom))", "Vypnuto do \(Self.clock(tapFrom))"))
                                 .foregroundStyle(.secondary)
@@ -151,8 +152,8 @@ struct SettingsView: View {
                 Text(L.t("Opening", "Otevírání"))
             } footer: {
                 if notchTap {
-                    Text(L.t("Tap the frame just left of the camera to open or close the panel. A MacBook's screen doesn't feel touch, so Resonata reads its light sensor, which goes dark under your finger, and the small knock: one without the other doesn't count. It needs some light in the room, and does nothing while the lid moves.",
-                             "Ťukni na rámeček kousek vlevo od kamery a panel se otevře nebo zavře. Displej MacBooku dotyk necítí, takže Resonata čte senzor světla, který pod prstem ztmavne, a malý otřes: jedno bez druhého se nepočítá. Potřebuje v místnosti trochu světla a nedělá nic, když se hýbe víkem."))
+                    Text(L.t("Tap the frame just left of the camera to open or close the panel. A MacBook's screen doesn't feel touch, so Resonata reads its light sensor, which goes dark under your finger, and the gyroscope, which feels the screen pushed back: one without the other doesn't count. In the dark, tap twice. It does nothing while you type or the lid moves.",
+                             "Ťukni na rámeček kousek vlevo od kamery a panel se otevře nebo zavře. Displej MacBooku dotyk necítí, takže Resonata čte senzor světla, který pod prstem ztmavne, a gyroskop, který cítí zatlačení displeje: jedno bez druhého se nepočítá. Ve tmě ťukni dvakrát. Nedělá nic, když píšeš nebo se hýbe víkem."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if tapByDay {
@@ -225,11 +226,12 @@ struct SettingsView: View {
                 Toggle(L.t("Focus on and off", "Zapnutí a vypnutí soustředění"), isOn: $showFocusPeek)
                 Toggle(L.t("Claude Code or Vibe limit running out", "Docházející limit Claude Code nebo Vibe"),
                        isOn: $showLimitWarnings)
+                Toggle(L.t("From scripts (resonata:// links)", "Ze skriptů (odkazy resonata://)"), isOn: $allowPosts)
             } header: {
                 Text(L.t("Messages in the notch", "Zprávy v notchi"))
             } footer: {
-                Text(L.t("They slide out of the closed notch for a moment. While the panel is open, a reminder, low battery or the end of the timer wait until you close it. A download or a screenshot drops down under the notch: click it to see it in Finder, or drag it out. For those two macOS asks once whether Resonata may read the folder, and for Focus whether it may know that one is on. The limit message comes when Claude Code's session or week, or Vibe's month, passes 80 % and again at 90 %, and once more when it is back.",
-                         "Na chvíli se vysunou ze zavřeného notche. Když je panel zrovna otevřený, připomínka, slabá baterie a konec časovače počkají, až ho zavřeš. Stažený soubor a snímek obrazovky sjedou pod notch: klik ho ukáže ve Finderu, nebo ho odtáhni. U těch dvou se macOS jednou zeptá, jestli Resonata smí číst složku, a u soustředění, jestli smí vědět, že je zapnuté. Zpráva o limitu přijde, když relace nebo týden Claude Code či měsíc Vibe přesáhne 80 % a znovu 90 %, a ještě jednou, až se limit obnoví."))
+                Text(L.t("They slide out of the closed notch for a moment. While the panel is open, a reminder, low battery or the end of the timer wait until you close it. A download or a screenshot drops down under the notch: click it to see it in Finder, or drag it out. For those two macOS asks once whether Resonata may read the folder, and for Focus whether it may know that one is on. The limit message comes when Claude Code's session or week, or Vibe's month, passes 80 % and again at 90 %, and once more when it is back. Scripts can send their own message: open -g \"resonata://show?title=Build%20done&color=green\", or the resonata-post command in Tools.",
+                         "Na chvíli se vysunou ze zavřeného notche. Když je panel zrovna otevřený, připomínka, slabá baterie a konec časovače počkají, až ho zavřeš. Stažený soubor a snímek obrazovky sjedou pod notch: klik ho ukáže ve Finderu, nebo ho odtáhni. U těch dvou se macOS jednou zeptá, jestli Resonata smí číst složku, a u soustředění, jestli smí vědět, že je zapnuté. Zpráva o limitu přijde, když relace nebo týden Claude Code či měsíc Vibe přesáhne 80 % a znovu 90 %, a ještě jednou, až se limit obnoví. Skripty můžou poslat vlastní zprávu: open -g \"resonata://show?title=Hotovo&color=green\", nebo příkaz resonata-post ve složce Tools."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

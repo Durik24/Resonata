@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let lyrics = LyricsStore()
 
     private var cancellables = Set<AnyCancellable>()
+    private var holdHintTask: Task<Void, Never>?
 
     /// Keeps the process out of App Nap for as long as it lives.
     ///
@@ -50,6 +51,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Cocoa app on the spot, without `applicationWillTerminate`. That left the
     /// MediaRemote helper running with no parent. Turned into an ordinary quit.
     private var termination: DispatchSourceSignal?
+
+    /// A `resonata://show?…` link from a script — see `PostedMessage`.
+    /// Opened with `open -g` it never brings Resonata forward.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let message = PostedMessage.parse(url) else {
+                NSLog("Resonata: ignored link %@", url.absoluteString)
+                continue
+            }
+            guard Preferences.allowPosts else {
+                NSLog("Resonata: messages from scripts are off in Settings")
+                continue
+            }
+            activityPeek.show(.posted(message))
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Preferences.registerDefaults()
@@ -82,6 +99,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotchTap.shared.onHold = { [weak self] in
             if self?.model.isExpanded == true { self?.controller.toggle() }
             ClaudeMonitor.openNewSession()
+        }
+        // The ring that fills while the finger stays. Not for an ordinary
+        // tap: a finger gone within a third of a second never shows it.
+        NotchTap.shared.onHoldChange = { [weak self] start in
+            guard let self else { return }
+            holdHintTask?.cancel()
+            guard let start else { model.holdHint = nil; return }
+            holdHintTask = Task { @MainActor [weak self] in
+                let wait = HoldRing.delay - Date().timeIntervalSince(start)
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                if NotchTap.debug { NSLog("tap: hold ring shown") }
+                self?.model.holdHint = start
+            }
         }
         // Debug: `RESONATA_DEBUG_TAP=1` switches the tap on whatever Settings
         // say, the demo included, and logs what it decides.

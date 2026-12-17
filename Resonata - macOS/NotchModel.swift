@@ -4,6 +4,9 @@ import SwiftUI
 @MainActor
 final class NotchModel: ObservableObject {
     @Published var isExpanded = false
+    /// A finger is being held on the notch, and has been a moment: when it
+    /// arrived. A ring fills until Claude Code opens — see `HoldRing`.
+    @Published var holdHint: Date?
     @Published var track: Track?
 
     /// Geometry of the display we're currently drawing on.
@@ -149,7 +152,7 @@ final class NotchModel: ObservableObject {
     /// there, so a click brings up the last song and its play button.
     var showsCollapsedContent: Bool {
         musicLive || activity != nil || timerRunning || claude?.showsInPill == true
-            || vibe?.showsInPill == true
+            || vibe?.showsInPill == true || holdHint != nil
     }
 
     /// The pill would have something in it without the message that is out:

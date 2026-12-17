@@ -57,8 +57,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key>              <string>Resonata</string>
     <key>CFBundleExecutable</key>        <string>Resonata</string>
     <key>CFBundleIdentifier</key>        <string>com.local.resonata</string>
-    <key>CFBundleVersion</key>           <string>20</string>
-    <key>CFBundleShortVersionString</key><string>1.0.19</string>
+    <key>CFBundleVersion</key>           <string>21</string>
+    <key>CFBundleShortVersionString</key><string>1.0.20</string>
     <key>CFBundlePackageType</key>       <string>APPL</string>
     <key>CFBundleIconFile</key>          <string>AppIcon</string>
     <key>LSMinimumSystemVersion</key>    <string>14.0</string>
@@ -71,6 +71,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleAllowMixedLocalizations</key> <true/>
     <!-- Never App Nap: a napped agent draws a click's result seconds late. -->
     <key>NSAppSleepDisabled</key>          <true/>
+    <!-- resonata://show?title=… lets scripts put a message in the notch. -->
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key>      <string>com.local.resonata.post</string>
+        <key>CFBundleURLSchemes</key>   <array><string>resonata</string></array>
+    </dict></array>
     <!-- No audio-capture key: Resonata never listens to the computer's sound. -->
     <!-- Required, or the AppleScript calls to Spotify/Music are killed on sight. -->
     <key>NSAppleEventsUsageDescription</key>

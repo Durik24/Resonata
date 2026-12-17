@@ -40,6 +40,7 @@ enum Preferences {
         static let showClipboard = "showClipboard"
         static let timerStopsMusic = "timerStopsMusic"
         static let showLimitWarnings = "showLimitWarnings"
+        static let allowPosts = "allowPosts"
         static let notchTap = "notchTap"
         static let tapSensitivity = "tapSensitivity"
         static let tapByDay = "tapByDay"
@@ -85,6 +86,7 @@ enum Preferences {
             Key.showClipboard: false,
             Key.timerStopsMusic: false,
             Key.showLimitWarnings: true,
+            Key.allowPosts: true,
             Key.notchTap: false,
             Key.tapSensitivity: TapSensitivity.gentle.rawValue,
             Key.tapByDay: true,
@@ -157,6 +159,9 @@ enum Preferences {
     /// Claude Code's and Vibe's limits say when they pass 80 and 90 %, and
     /// when they are back — see `LimitWatch`.
     static var showLimitWarnings: Bool { UserDefaults.standard.bool(forKey: Key.showLimitWarnings) }
+
+    /// Scripts may show messages through `resonata://` links — see `PostedMessage`.
+    static var allowPosts: Bool { UserDefaults.standard.bool(forKey: Key.allowPosts) }
 
     /// The timer running out fades the music and pauses it — see `MusicSleep`.
     static var timerStopsMusic: Bool { UserDefaults.standard.bool(forKey: Key.timerStopsMusic) }
